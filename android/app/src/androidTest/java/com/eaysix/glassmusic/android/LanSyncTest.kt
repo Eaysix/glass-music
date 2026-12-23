@@ -10,6 +10,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class LanSyncTest {
     @Test fun pinnedWindowsProtocolDownloadsAndRoundTripsWithoutDuplicateMinutes() = runBlocking(Dispatchers.IO) {
@@ -26,6 +27,24 @@ class LanSyncTest {
         val original=store.state.value
         try {
         val sync=PcSync(context,store)
+        store.mutate { current -> val s=syncObject(current);s.put("link",JSONObject(code.toString()).apply{remove("secret");remove("expiresAt")});current.copy(sync=s.toString()) }
+        sync.exchange(client,code,emptyList())
+        // Every song can be read by parts from the PC before downloading anything.
+        val remote=store.state.value.songs.first{it.id=="first"}
+        assertFalse(store.isDownloaded(remote));assertTrue(store.isPlayable(remote))
+        assertEquals(Ping.ONLINE,client.ping(true));assertEquals(Ping.REJECTED,LanClient(context,code,"0".repeat(64),true).ping(false))
+        assertEquals(Ping.UNREACHABLE,LanClient(context,JSONObject(code.toString()).put("fingerprint","0".repeat(64)),"never-sent",true).ping(false))
+        val source0=PcDataSource({client},{})
+        fun part(position: Long,length: Long): ByteArray {
+            val uri=android.net.Uri.parse("glasspc://track/first");val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096)
+            source0.open(androidx.media3.datasource.DataSpec(uri,position,length))
+            try { while(true){val n=source0.read(buffer,0,buffer.size);if(n<0)break;output.write(buffer,0,n)} } finally { source0.close() }
+            return output.toByteArray()
+        }
+        val whole=part(0,-1)
+        assertEquals(remote.fileSize,whole.size.toLong());assertEquals("fLaC",String(whole.copyOfRange(0,4),Charsets.US_ASCII))
+        assertArrayEquals(whole.copyOfRange(100,600),part(100,500))
+        assertArrayEquals(whole.copyOfRange(whole.size-50,whole.size),part(whole.size-50L,-1))
         sync.exchange(client,code,emptyList(),downloadAll=true)
         val song=store.state.value.songs.first{it.id=="first"}
         assertTrue(store.isDownloaded(song));assertEquals(16000.0,song.durationMs.toDouble(),100.0)

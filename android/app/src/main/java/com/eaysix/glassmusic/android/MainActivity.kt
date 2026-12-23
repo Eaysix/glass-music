@@ -18,7 +18,7 @@ class MainActivity : ComponentActivity() {
         playback = PlaybackClient(this, store)
         setContent { GlassApp(store, playback) }
     }
-    override fun onStart() { super.onStart(); if (::playback.isInitialized) playback.visible(true) }
-    override fun onStop() { if (::playback.isInitialized) playback.visible(false); super.onStop() }
+    override fun onStart() { super.onStart(); LibraryStore.get(this).syncManager.link.hold("ui"); if (::playback.isInitialized) playback.visible(true) }
+    override fun onStop() { LibraryStore.get(this).syncManager.link.release("ui"); if (::playback.isInitialized) playback.visible(false); super.onStop() }
     override fun onDestroy() { if (::playback.isInitialized) playback.release(); super.onDestroy() }
 }

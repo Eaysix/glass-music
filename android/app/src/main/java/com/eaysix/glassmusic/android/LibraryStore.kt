@@ -34,6 +34,16 @@ class LibraryStore private constructor(private val context: Context) {
     val message = MutableStateFlow<String?>(null)
     internal val syncManager by lazy { PcSync(context, this) }
     internal fun mutate(edit: (LibraryState) -> LibraryState) = change(edit)
+    @Volatile private var linked: Pair<String, String?>? = null
+    // The sync document can be large, so the linked server is only read again when it changes.
+    private fun linkedServer(): String? {
+        val raw = mutable.value.sync
+        linked?.let { if (it.first === raw) return it.second }
+        return syncObject(mutable.value).optJSONObject("link")?.optional("serverId").also { linked = raw to it }
+    }
+    /** Available in the linked PC even if it has never been downloaded. */
+    fun isStreamable(song: Song): Boolean = song.remoteRevision != null && song.remoteServer != null && song.remoteServer == linkedServer()
+    fun isPlayable(song: Song): Boolean = isStreamable(song) || isDownloaded(song)
     fun isDownloaded(song: Song): Boolean = song.fileName.isNotEmpty() && runCatching { mediaFile(song).isFile }.getOrDefault(false)
 
     init {
@@ -70,6 +80,27 @@ class LibraryStore private constructor(private val context: Context) {
         return File(audio, song.fileName)
     }
     fun coverFile(song: Song): File? = song.coverName?.takeIf { Regex("[a-f0-9]{64}\\.jpg").matches(it) }?.let { File(covers, it) }
+        ?: if (song.remoteServer != null) pcCover(song.id).takeIf { it.isFile } else null
+    // The name depends only on the song, so streaming covers never rewrites the library.
+    private fun pcCover(id: String) = File(covers, sha(id.toByteArray()) + ".jpg")
+    internal fun storePCCover(id: String, bytes: ByteArray): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val options = BitmapFactory.Options().apply { inSampleSize = 1; while (maxOf(bounds.outWidth, bounds.outHeight) / inSampleSize > 512) inSampleSize *= 2 }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return false
+        val temporary = File(covers, "${UUID.randomUUID()}.part")
+        try {
+            temporary.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+            return temporary.renameTo(pcCover(id))
+        } finally { bitmap.recycle(); temporary.delete() }
+    }
+    /** Same PC and credential at the address where it answered. */
+    internal fun moveLink(device: String, host: String) = change { current ->
+        val sync = syncObject(current)
+        val link = sync.optJSONObject("link")
+        if (link == null || link.optString("deviceId") != device) current
+        else { link.put("host", host); current.copy(sync = sync.toString()) }
+    }
     fun appearance(edit: (Appearance) -> Appearance) = change { it.copy(appearance = edit(it.appearance)) }
     fun saveQueue(queue: QueueState) = change { current ->
         val known = current.songs.map { it.id }.toSet()
@@ -286,15 +317,7 @@ class LibraryStore private constructor(private val context: Context) {
             val name="$hash.$extension"; val destination=File(audio,name)
             if(destination.exists())temporary.delete()else check(temporary.renameTo(destination))
             var cover=song.coverName
-            runCatching {
-                val bytes=client.image(song.id)
-                val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
-                BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-                val options=BitmapFactory.Options().apply { inSampleSize=1;while(maxOf(bounds.outWidth,bounds.outHeight)/inSampleSize>512)inSampleSize*=2 }
-                BitmapFactory.decodeByteArray(bytes,0,bytes.size,options)?.let { bitmap ->
-                    cover=sha(song.id.toByteArray())+".jpg";File(covers,cover!!).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG,88,it) };bitmap.recycle()
-                }
-            }
+            runCatching { if(storePCCover(song.id,client.image(song.id)))cover=pcCover(song.id).name }
             change { current -> current.copy(songs=current.songs.map { if(it.id==song.id)it.copy(fileName=name,fileRevision=song.remoteRevision,durationMs=duration,coverName=cover)else it }) }
         } finally { temporary.delete() }
     }

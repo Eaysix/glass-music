@@ -10,6 +10,17 @@ class ModelsTest {
         assertEquals(listOf("old", "new", "unknown"), orderedSongs(songs, false).map { it.id })
         assertEquals(listOf("new", "old", "unknown"), orderedSongs(songs, true).map { it.id })
     }
+    @Test fun findingThePcAgainOnlyLooksInsideThePhonesOwnPrivateNetwork() {
+        val hosts = nearbyHosts("192.168.1.20", "192.168.1.5")
+        assertEquals(252, hosts.size)
+        assertTrue(hosts.all { privateHost(it) && it.startsWith("192.168.1.") })
+        assertFalse("192.168.1.20" in hosts || "192.168.1.5" in hosts)
+        assertTrue(nearbyHosts("8.8.8.8", "192.168.1.5").isEmpty())
+    }
+    @Test fun streamingRequestsTheExactPartOfTheSong() {
+        assertEquals("bytes=0-", byteRange(0, -1))
+        assertEquals("bytes=100-149", byteRange(100, 50))
+    }
     @Test fun manualQueueIsFifoBeforeTheAutomaticContext() {
         assertEquals(3, manualInsertionIndex(0, listOf(false, true, true, false)))
         assertEquals(3, manualInsertionIndex(1, listOf(false, true, true, false)))

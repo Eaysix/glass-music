@@ -203,7 +203,12 @@ internal fun Modifier.glass(radius: Int = 24) = clip(RoundedCornerShape(radius.d
 
 @Composable internal fun Cover(song: Song?, store: LibraryStore, modifier: Modifier = Modifier) {
     var bitmap by remember(song?.id) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(song?.id) { bitmap = withContext(Dispatchers.IO) { song?.let(store::coverFile)?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } } }
+    val connection by store.syncManager.link.status.collectAsStateWithLifecycle()
+    LaunchedEffect(song?.id, connection == PcStatus.ONLINE) {
+        suspend fun read() = withContext(Dispatchers.IO) { song?.let(store::coverFile)?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
+        bitmap = read()
+        if (bitmap == null && song != null && store.syncManager.link.cover(song)) bitmap = read()
+    }
     Box(modifier.clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF365167), Color(0xFF25263F)))), contentAlignment = Alignment.Center) {
         if (bitmap != null) Image(bitmap!!, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         else Wave(Modifier.fillMaxSize().padding(14.dp), MaterialTheme.colorScheme.primary)

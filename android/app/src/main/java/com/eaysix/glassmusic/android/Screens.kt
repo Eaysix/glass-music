@@ -76,13 +76,13 @@ import kotlinx.coroutines.CancellationException
             if(batchStatus.isNotBlank())Text(batchStatus,fontSize=11.sp)
         } }
         if (back != null && visible.isNotEmpty()) item {
-            Row { Button(onClick = { visible.filter(store::isDownloaded).randomOrNull()?.let { play(it,visible.map { s -> s.id }) } }) { Text("Reproducir") }
+            Row { Button(onClick = { visible.filter(store::isPlayable).randomOrNull()?.let { play(it,visible.map { s -> s.id }) } }) { Text("Reproducir") }
                 TextButton(onClick = { store.syncManager.sync(visible.map { it.id }) }) { Text("Descargar playlist") } }
         }
         if (visible.isEmpty()) item { Column(Modifier.fillMaxWidth().glass().padding(24.dp)) { Text(if (query.isBlank()) "Tu música empieza aquí" else "Sin resultados", fontWeight = FontWeight.Bold); Text("Importa archivos FLAC o MP3 desde el botón +.", Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = .6f)) } }
         items(visible, key = { it.id }) { song ->
             var menu by remember { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth().glass(18).clickable { if(store.isDownloaded(song))play(song, visible.map { it.id })else store.message.value="Descarga esta canción desde sus opciones para escucharla sin conexión." }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp).testTag("play-${song.id}"), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().glass(18).clickable { if(store.isPlayable(song))play(song, visible.map { it.id })else store.message.value="Vincula tu PC para escuchar esta canción o vuelve a importarla." }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp).testTag("play-${song.id}"), verticalAlignment = Alignment.CenterVertically) {
                 Cover(song, store, Modifier.size(46.dp))
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
@@ -124,7 +124,7 @@ import kotlinx.coroutines.CancellationException
             }
         } }
         item { Column(Modifier.glass().padding(20.dp)) { Text("Volumen de Glass Music", fontWeight = FontWeight.Bold); Slider(appearance.volume, client::volume, modifier = Modifier.fillMaxWidth()); Text("${(appearance.volume * 100).toInt()} %", color = Color.White.copy(alpha = .55f)) } }
-        item { Text("Glass Music ${BuildConfig.VERSION_NAME}\nPrimera versión para Android · Reproducción local\nLa sincronización con PC estará disponible en una próxima versión.", color = Color.White.copy(alpha = .5f), style = MaterialTheme.typography.bodySmall) }
+        item { Text("Glass Music ${BuildConfig.VERSION_NAME}\nReproducción local y conexión con tu PC por Wi-Fi.", color = Color.White.copy(alpha = .5f), style = MaterialTheme.typography.bodySmall) }
     }
 }
 

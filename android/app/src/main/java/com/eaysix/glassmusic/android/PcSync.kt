@@ -94,6 +94,17 @@ internal class LanClient(private val context: Context, private val link: JSONObj
             if (body != null) { requestMethod = "POST"; doOutput = true; setRequestProperty("Content-Type", "application/json"); outputStream.use { it.write(body.toString().toByteArray()) } }
         }
     }
+    /** 404 comes from a PC version without this route; the certificate already proved its identity. */
+    fun ping(playing: Boolean, timeout: Int = 5000): Ping {
+        var c: HttpsURLConnection? = null
+        return try {
+            c = connection("ping").apply { connectTimeout = timeout; readTimeout = timeout; if (playing) setRequestProperty("X-Glass-Playing", "1") }
+            when (c.responseCode) { in 200..299, 404 -> Ping.ONLINE; 401 -> Ping.REJECTED; else -> Ping.UNREACHABLE }
+        } catch (_: Exception) { Ping.UNREACHABLE } finally { c?.disconnect() }
+    }
+    /** The caller reads and closes the connection. Short timeouts let the player retry quickly. */
+    fun media(id: String, range: String): HttpsURLConnection =
+        connection("file/$id").apply { connectTimeout = 6000; readTimeout = 10000; setRequestProperty("Range", range) }
     private fun verify(c: HttpsURLConnection) { check(c.responseCode in 200..299) { "La PC rechazó la solicitud (${c.responseCode}). Comprueba la vinculación y vuelve a intentar." } }
     fun json(path: String, body: JSONObject? = null): String {
         val c = connection(path, body)
@@ -129,6 +140,8 @@ internal class PcSync(private val context: Context, private val store: LibrarySt
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var task: Job? = null
     private val vault = LinkVault(context)
+    val link = PcLink(context, store, vault) { sync() }
+    private var paired = false
     fun pair(raw: String) = begin {
         val code = pairing(raw)
         val old = syncObject(store.state.value).optJSONObject("link")
@@ -139,12 +152,14 @@ internal class PcSync(private val context: Context, private val store: LibrarySt
         code.remove("secret"); code.remove("expiresAt"); code.put("deviceId", response.getString("deviceId"))
         store.mutate { current -> val s = syncObject(current); s.put("link",code); current.copy(sync=s.toString()) }
         store.state.value.playlists.forEach { store.queuePlaylist(it.id) }
-        detail.value = "PC vinculada. Pulsa Sincronizar."
+        detail.value = "PC vinculada. Ya puedes reproducir su música."
+        paired = true
     }
     fun unlink() {
         if (busy.value) return
         vault.clear()
         store.mutate { current -> val s = syncObject(current); s.remove("link"); current.copy(sync=s.toString()) }
+        link.linkChanged()
         detail.value = "PC desvinculada; tus descargas se conservan."
     }
     fun cancel() { task?.cancel() }
@@ -154,7 +169,7 @@ internal class PcSync(private val context: Context, private val store: LibrarySt
             try { store.awaitReady(); block() }
             catch (e: CancellationException) { detail.value = "Transferencia detenida. Puedes volver a intentar." }
             catch (e: Exception) { detail.value = e.message ?: "No se pudo sincronizar. Comprueba que ambos equipos estén en la misma red." }
-            finally { busy.value = false }
+            finally { busy.value = false; if (paired) { paired = false; link.linkChanged() } }
         }
     }
     fun sync(download: List<String> = emptyList(), downloadAll: Boolean = false) = begin {
@@ -208,6 +223,6 @@ internal class PcSync(private val context: Context, private val store: LibrarySt
             }
         } finally { if(metadata.isNotEmpty())store.cachePCLyrics(metadata) }
         val count = syncObject(store.state.value).optJSONArray("conflicts")?.length() ?: 0
-        detail.value = if (count == 0) "Todo al día. Tus descargas funcionan sin conexión." else "Sincronizado con $count conflictos. Elige qué versión conservar."
+        detail.value = if (count == 0) "Todo al día." else "Sincronizado con $count conflictos. Elige qué versión conservar."
     }
 }

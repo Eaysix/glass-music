@@ -16,7 +16,11 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -27,12 +31,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 internal fun Song.item(store: LibraryStore, manual: Boolean = false): MediaItem = MediaItem.Builder()
-    .setMediaId(id).setUri(Uri.fromFile(store.mediaFile(this)))
+    .setMediaId(id).setUri(if (store.isDownloaded(this)) Uri.fromFile(store.mediaFile(this)) else Uri.Builder().scheme(PC_SCHEME).authority("track").appendPath(id).build())
     .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
         .setArtworkUri(store.coverFile(this)?.let(Uri::fromFile))
         .setExtras(Bundle().apply { putBoolean("manual", manual) }).build()).build()
@@ -44,6 +49,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
     private var restoring = true
+    private var lostAt = 0L
     private var listenedPlaying = false
     private var listenedId: String? = null
     private var listenedPosition = 0L
@@ -54,15 +60,25 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         store = LibraryStore.get(this)
-        val player = ExoPlayer.Builder(this).build().apply {
+        val pc = store.syncManager.link
+        // Local files keep their own source; songs of the PC are read through the pinned connection.
+        val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(this, PcDataSource.Factory(pc)))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+        val buffers = DefaultLoadControl.Builder().setBufferDurationsMs(60_000, 180_000, 1_500, 3_000).setTargetBufferBytes(32 * 1024 * 1024).build()
+        val player = ExoPlayer.Builder(this).setMediaSourceFactory(sources).setLoadControl(buffers).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             setHandleAudioBecomingNoisy(true)
-            setWakeMode(C.WAKE_MODE_LOCAL)
+            setWakeMode(C.WAKE_MODE_NETWORK)
             addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
                     if (!restoring) persist()
                     handler.removeCallbacks(checkpoint)
                     if (player.isPlaying) handler.postDelayed(checkpoint, 10_000)
+                    if (player.playWhenReady && player.mediaItemCount > 0 && player.playbackState != Player.STATE_ENDED) pc.hold("playback") else pc.release("playback")
+                }
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    lostAt = 0
+                    mediaItem?.takeIf { it.localConfiguration?.uri?.scheme == PC_SCHEME }?.let { pc.prepare(it.mediaId) }
                 }
                 override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                     sampleListening(oldPosition.mediaItem?.mediaId, oldPosition.positionMs, false)
@@ -70,7 +86,14 @@ class PlaybackService : MediaSessionService() {
                     listenedAt = android.os.SystemClock.elapsedRealtime(); listenedPlaying = session?.player?.isPlaying == true
                 }
                 override fun onPlayerError(error: PlaybackException) {
-                    store.message.value = "No se pudo reproducir este archivo. Prueba otra canción o vuelve a importarlo."
+                    val remote = session?.player?.currentMediaItem?.localConfiguration?.uri?.scheme == PC_SCHEME
+                    val refused = generateSequence<Throwable>(error) { it.cause }.firstOrNull { it is java.io.FileNotFoundException }
+                    if (remote && refused != null) store.message.value = refused.message
+                    else if (remote && error.errorCode in 2000..2999) {
+                        lostAt = android.os.SystemClock.elapsedRealtime()
+                        store.message.value = "Tu PC dejó de responder. La canción seguirá sola si vuelve en los próximos minutos."
+                        pc.wake()
+                    } else store.message.value = "No se pudo reproducir este archivo. Prueba otra canción o vuelve a importarlo."
                 }
             })
         }
@@ -80,15 +103,26 @@ class PlaybackService : MediaSessionService() {
                 override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: List<MediaItem>): ListenableFuture<List<MediaItem>> {
                     val songs = store.state.value.songs.associateBy { it.id }
                     // Only catalogued private audio can be played, including commands from other controllers.
-                    return Futures.immediateFuture(mediaItems.mapNotNull { item -> songs[item.mediaId]?.takeIf(store::isDownloaded)?.item(store, item.mediaMetadata.extras?.getBoolean("manual") == true) })
+                    return Futures.immediateFuture(mediaItems.mapNotNull { item -> songs[item.mediaId]?.takeIf(store::isPlayable)?.item(store, item.mediaMetadata.extras?.getBoolean("manual") == true) })
                 }
             }).build()
+        // Continue from the same second when the PC answers after a longer interruption.
+        scope.launch {
+            while (true) {
+                if (lostAt > 0 && pc.status.value == PcStatus.ONLINE) {
+                    val recent = android.os.SystemClock.elapsedRealtime() - lostAt < 600_000
+                    lostAt = 0
+                    if (recent && player.playWhenReady && player.playbackState == Player.STATE_IDLE) player.prepare()
+                }
+                delay(3_000)
+            }
+        }
         scope.launch {
             store.awaitReady()
             val snapshot = store.state.value
             val songs = snapshot.songs.associateBy { it.id }
             val queue = snapshot.queue
-            val restored = queue.ids.mapIndexedNotNull { i, id -> songs[id]?.takeIf(store::isDownloaded)?.item(store, queue.manual.getOrNull(i) == true) }
+            val restored = queue.ids.mapIndexedNotNull { i, id -> songs[id]?.takeIf(store::isPlayable)?.item(store, queue.manual.getOrNull(i) == true) }
             player.volume = snapshot.appearance.volume
             if (restored.isNotEmpty()) {
                 player.setMediaItems(restored, queue.index.coerceIn(0, restored.lastIndex), queue.position.coerceAtLeast(0))
@@ -118,6 +152,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
     override fun onDestroy() {
         persist(); handler.removeCallbacksAndMessages(null); scope.cancel()
+        store.syncManager.link.release("playback")
         session?.let { it.player.release(); it.release() }; session = null
         super.onDestroy()
     }
@@ -144,7 +179,6 @@ class PlaybackClient(context: Context, private val store: LibraryStore) {
                 player = future.get()
                 player?.addListener(object : Player.Listener {
                     override fun onEvents(player: Player, events: Player.Events) { publish(); schedule() }
-                    override fun onPlayerError(error: PlaybackException) { store.message.value = "No se pudo reproducir este archivo." }
                 })
                 publish(); schedule()
             }.onFailure { store.message.value = "No se pudo conectar el reproductor. Cierra y vuelve a abrir la app." }
@@ -164,7 +198,7 @@ class PlaybackClient(context: Context, private val store: LibraryStore) {
     fun play(id: String, context: List<String>, from: Long = 0) {
         val p = player ?: return
         val byId = store.state.value.songs.associateBy { it.id }
-        val available = context.distinct().mapNotNull { byId[it] }.filter(store::isDownloaded)
+        val available = context.distinct().mapNotNull { byId[it] }.filter(store::isPlayable)
         if (available.none { it.id == id }) return
         val ordered = if (store.state.value.queue.shuffle) available.filter { it.id == id } + available.filter { it.id != id }.shuffled() else available
         p.setMediaItems(ordered.map { it.item(store) }, ordered.indexOfFirst { it.id == id }, from.coerceIn(0, available.first { it.id == id }.durationMs.coerceAtLeast(0)))
@@ -177,7 +211,7 @@ class PlaybackClient(context: Context, private val store: LibraryStore) {
             if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
             if (p.playbackState == Player.STATE_IDLE) p.prepare()
             p.play()
-        } else orderedSongs(store.state.value.songs.filter(store::isDownloaded), store.state.value.appearance.newest).firstOrNull()?.let { play(it.id, store.state.value.songs.map { s -> s.id }) }
+        } else orderedSongs(store.state.value.songs.filter(store::isPlayable), store.state.value.appearance.newest).firstOrNull()?.let { play(it.id, store.state.value.songs.map { s -> s.id }) }
         publish()
     }
     fun seek(position: Long) { player?.seekTo(position.coerceIn(0, state.value.duration.coerceAtLeast(0))); publish() }
@@ -189,7 +223,7 @@ class PlaybackClient(context: Context, private val store: LibraryStore) {
     }
     fun enqueue(id: String) {
         val p = player ?: return
-        val song = store.state.value.songs.firstOrNull { it.id == id && store.isDownloaded(it) } ?: return
+        val song = store.state.value.songs.firstOrNull { it.id == id && store.isPlayable(it) } ?: return
         if (p.mediaItemCount == 0) { p.addMediaItem(song.item(store, true)); p.prepare(); return }
         val flags = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).mediaMetadata.extras?.getBoolean("manual") == true }
         p.addMediaItem(manualInsertionIndex(p.currentMediaItemIndex, flags), song.item(store, true)); publish()
