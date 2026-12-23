@@ -77,6 +77,7 @@ struct Artwork: View {
         Group { if let image = library.cover(id) { Image(uiImage: image).resizable().scaledToFill() }
             else { ZStack { library.tint.opacity(0.12); Image(systemName: "waveform").font(.system(size: size * 0.32)).foregroundStyle(library.tint) } }
         }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size * 0.18))
+            .task(id: id + (library.online ? "|online" : "")) { await library.connection?.loadCover(id) }
     }
 }
 struct HomeView: View {
@@ -109,14 +110,14 @@ struct HomeView: View {
                         Button(action: importFiles) { Label("Importar desde Archivos", systemImage: "folder") }.buttonStyle(.bordered)
                     }.glassCard()
                 }
-                if let song = library.state.songs.first(where: { $0.id == library.state.currentId }), library.file(song.id) != nil {
-                    Button { player.play(song, ids: library.downloaded.map(\.id), from: library.state.position) } label: {
+                if let song = library.state.songs.first(where: { $0.id == library.state.currentId }), library.isPlayable(song) {
+                    Button { player.play(song, ids: library.playable.map(\.id), from: library.state.position) } label: {
                         HStack { Artwork(id: song.id); VStack(alignment: .leading, spacing: 5) { Text("SEGUIR ESCUCHANDO").font(.caption2).tracking(1.5).foregroundStyle(.secondary); Text(song.title).font(.headline).foregroundStyle(.primary).lineLimit(1).contentTransition(.interpolate); Text(clock(library.state.position)).font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "play.fill").font(.title2) }.glassCard()
                     }.buttonStyle(.plain)
                 }
                 if let resume = library.state.resumes.first(where: { $0.deviceId == "pc" }), let song = library.state.songs.first(where: { $0.id == resume.trackId }) {
                     VStack(alignment: .leading, spacing: 12) { Label("En tu PC", systemImage: "desktopcomputer").font(.headline); Text(song.title).font(.title3.bold()); Text("Continúa desde \(clock(resume.position))").foregroundStyle(.secondary)
-                        if library.file(song.id) != nil { Button("Continuar aquí") { player.play(song, ids: library.downloaded.map(\.id), from: resume.position) }.buttonStyle(.bordered) }
+                        if library.isPlayable(song) { Button("Continuar aquí") { player.play(song, ids: library.playable.map(\.id), from: resume.position) }.buttonStyle(.bordered) }
                         else { Text("Descarga la canción desde Biblioteca para continuar sin conexión.").font(.caption).foregroundStyle(.secondary) }
                     }.glassCard()
                 }
@@ -229,7 +230,7 @@ struct SongList: View {
         .onChange(of: songs.map(\.id)) { _, ids in player.updateSearch(source: source, ids: ids) }
     }
     private func playCollection() {
-        let available = songs.filter { library.file($0.id) != nil }
+        let available = songs.filter { library.isPlayable($0) }
         let chosen = source.hasPrefix("playlist:") ? available.randomElement() : available.first
         if let chosen { player.play(chosen, ids: songs.map(\.id), source: source) }
     }
@@ -273,14 +274,14 @@ struct SongRow: View {
             if library.file(song.id) == nil { Button { sync.download([song.id]) } label: { Image(systemName: "arrow.down.circle") }.disabled(sync.busy || library.state.localIds.contains(song.id)).accessibilityLabel("Descargar \(song.title)") }
             else { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Disponible sin conexión") }
             Menu {
-                Button("Añadir a la cola", systemImage: "text.badge.plus") { player.enqueue(song.id) }.disabled(!library.isDownloaded(song.id))
+                Button("Añadir a la cola", systemImage: "text.badge.plus") { player.enqueue(song.id) }.disabled(!library.isPlayable(song))
                 Button(song.favorite ? "Quitar de Me gusta" : "Me gusta", systemImage: song.favorite ? "heart.slash" : "heart") { library.favorite(song.id) }
                 Button("Editar letra", systemImage: "text.quote") { editor = true }.disabled(library.state.lyrics[song.id] == nil && !library.state.localIds.contains(song.id) && song.lyricsRevision != digest(Data()))
                 if library.file(song.id) != nil { Button("Quitar descarga del iPhone", systemImage: "trash", role: .destructive) { removing = true } }
             } label: { Image(systemName: "ellipsis").padding(.vertical, 10) }.accessibilityLabel("Opciones de \(song.title)")
         }.padding(.vertical, 5)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button { player.enqueue(song.id) } label: { Label("Añadir a la cola", systemImage: "text.badge.plus") }.tint(library.tint).disabled(!library.isDownloaded(song.id))
+            Button { player.enqueue(song.id) } label: { Label("Añadir a la cola", systemImage: "text.badge.plus") }.tint(library.tint).disabled(!library.isPlayable(song))
         }
         .sheet(isPresented: $editor) { LyricsEditorView(song: song, player: player).environmentObject(library) }
         .confirmationDialog("¿Quitar la descarga de este iPhone?", isPresented: $removing, titleVisibility: .visible) { Button("Quitar descarga", role: .destructive) { player.unload(song.id); library.removeDownload(song.id) } } message: { Text("La canción y su letra se conservan en la PC.") }
@@ -301,7 +302,7 @@ struct MiniPlayer: View {
                             Artwork(id: song.id, size: 40 * library.phoneAppearance.hudScale).id(song.id).transition(.opacity.combined(with: .scale(scale: 0.85)))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(song.title).font(.system(size: 14 * library.phoneAppearance.hudScale, weight: .semibold)).foregroundStyle(.primary).lineLimit(1)
-                                if library.phoneAppearance.hud != "compact" { Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                                if library.phoneAppearance.hud != "compact" { Text(player.buffering ? "Cargando desde tu PC…" : song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }.contentShape(Rectangle())
                     }.buttonStyle(GlassPressStyle()).accessibilityLabel("Abrir reproductor")

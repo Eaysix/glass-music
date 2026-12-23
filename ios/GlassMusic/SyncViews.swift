@@ -4,6 +4,7 @@ import AVFoundation
 struct SyncView: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var sync: SyncManager
+    @EnvironmentObject private var connection: PCConnection
     let player: MusicPlayer
     let pair: () -> Void
     @State private var unlinking = false
@@ -11,11 +12,12 @@ struct SyncView: View {
         List {
             Section {
                 Label("Tu música viaja por tu Wi-Fi", systemImage: "wifi").font(.headline)
-                Text("Sin cuentas. Sin datos móviles. Mantén Glass Music abierto en tu PC y conecta ambos a la misma red.").font(.subheadline).foregroundStyle(.secondary)
+                Text("Vincula una sola vez. Mientras la PC esté encendida y ambos en la misma red, el iPhone se conecta solo y reproduce sin descargar. Sin cuentas ni datos móviles.").font(.subheadline).foregroundStyle(.secondary)
             }
             Section("Vinculación") {
                 if let link = library.state.link {
                     Label("PC vinculada", systemImage: "checkmark.shield")
+                    Text(connection.label).font(.subheadline).foregroundStyle(connection.status == .online ? library.tint : Color.secondary).accessibilityIdentifier("pc-connection-status")
                     Text("\(link.host):\(link.port)").font(.caption.monospaced()).foregroundStyle(.secondary)
                     Button("Actualizar dirección / escanear otro QR", action: pair).disabled(sync.busy)
                 } else { Button(action: pair) { Label("Vincular mi PC", systemImage: "qrcode.viewfinder") } }
@@ -55,7 +57,7 @@ struct SyncView: View {
             }
             Section("En este iPhone") {
                 Label("\(library.downloaded.count) canciones descargadas", systemImage: "arrow.down.circle.fill")
-                Text("Las canciones se guardan dentro de la app. Quitar una descarga no elimina el original de tu PC. La reproducción funciona con el Wi-Fi apagado.").font(.caption).foregroundStyle(.secondary)
+                Text("Las canciones se guardan dentro de la app. Quitar una descarga no elimina el original de tu PC. Descargar es opcional: sirve para escuchar fuera de casa o con la PC apagada.").font(.caption).foregroundStyle(.secondary)
                 if !library.state.pending.isEmpty { Text("\(library.state.pending.count) cambios pendientes de enviar").font(.subheadline) }
             }
             if library.state.link != nil { Section { Button("Desvincular PC", role: .destructive) { unlinking = true }.disabled(sync.busy) } }

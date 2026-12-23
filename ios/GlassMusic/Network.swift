@@ -77,6 +77,15 @@ final class LANClient {
         let (data, response) = try await session.data(for: request(path, body: body)); try verify(response)
         return try JSONDecoder().decode(T.self, from: data)
     }
+    enum Ping { case online, rejected, unreachable }
+    /// 404 comes from a PC version without this route; the pinned certificate already proved its identity.
+    func ping(playing: Bool, timeout: TimeInterval = 5) async -> Ping {
+        var ping = request("ping"); ping.timeoutInterval = timeout
+        if playing { ping.setValue("1", forHTTPHeaderField: "X-Glass-Playing") }
+        guard let (_, response) = try? await session.data(for: ping), let code = (response as? HTTPURLResponse)?.statusCode else { return .unreachable }
+        if code == 401 { return .rejected }
+        return (200...299).contains(code) || code == 404 ? .online : .unreachable
+    }
     func image(_ path: String) async throws -> Data { let (data, response) = try await session.data(for: request(path)); try verify(response); guard data.count <= 20 * 1024 * 1024 else { throw AppError.message("La portada es demasiado grande.") }; return data }
     func audio(_ song: Song, resumeFile: URL) async throws -> URL {
         do {

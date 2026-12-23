@@ -12,6 +12,10 @@ import UIKit
     @Published var repeatAll = false
     private let library: Library
     private let audio = AVPlayer()
+    /// True while the current song waits for bytes from the PC.
+    @Published private(set) var buffering = false
+    private var remote: PCStream?
+    private var lostAt: Date?
     private var detailed = false
     private var itemStatus: NSKeyValueObservation?
     private var itemDuration: NSKeyValueObservation?
@@ -44,6 +48,9 @@ import UIKit
         tokens.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] notification in
             Task { @MainActor in guard let self, notification.object as? AVPlayerItem === self.audio.currentItem else { return }; self.next() }
         })
+        tokens.append(center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: nil, queue: .main) { [weak self] notification in
+            Task { @MainActor in guard let self, let item = notification.object as? AVPlayerItem, self.remote?.item === item, self.audio.currentItem === item else { return }; self.streamFailed() }
+        })
         tokens.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] notification in
             let reason = (notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue
             if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { Task { @MainActor in self?.pause() } }
@@ -69,9 +76,9 @@ import UIKit
         try session.setActive(true)
     }
     func play(_ song: Song, ids: [String], source: String = "library", from: Double = 0) {
-        guard library.file(song.id) != nil else { library.message = "Descarga esta canción para escucharla sin conexión."; return }
+        guard library.isPlayable(song) else { library.message = "Vincula tu PC o descarga esta canción para escucharla."; return }
         let byId = Dictionary(uniqueKeysWithValues: library.state.songs.map { ($0.id, $0) })
-        let available = library.songOrder(for: source).apply(ids.compactMap { byId[$0] }).map(\.id).filter { library.isDownloaded($0) }
+        let available = library.songOrder(for: source).apply(ids.compactMap { byId[$0] }).filter { library.isPlayable($0) }.map(\.id)
         context = available; collection = source; heard = []; history = []; historyManual = []; currentWasManual = false
         if shuffle { upcoming = available.filter { $0 != song.id }.shuffled() }
         else { upcoming = Array(available.dropFirst((available.firstIndex(of: song.id) ?? -1) + 1)) }
@@ -79,18 +86,28 @@ import UIKit
     }
     private func start(_ song: Song, from: Double = 0) {
         sampleListening(); library.listening.flush()
-        guard let file = library.file(song.id) else { library.message = "Descarga esta canción para escucharla sin conexión."; return }
+        let file = library.file(song.id)
+        let stream = file == nil && library.isStreamable(song) ? library.connection?.stream(song) : nil
+        guard file != nil || stream != nil else { library.message = "Vincula tu PC o descarga esta canción para escucharla."; return }
+        lostAt = nil
         do {
             try activate()
             clockGeneration = UUID()
             clockTask?.cancel(); clockTask = nil
-            let item = AVPlayerItem(asset: AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]))
+            let item: AVPlayerItem
+            if let stream { item = stream.item }
+            else if let file { item = AVPlayerItem(asset: AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])) }
+            else { return }
+            let previous = remote; remote = stream; defer { previous?.close() }
             let revision = library.state.files[song.id]?.revision ?? ""
             current = song; duration = library.playbackDuration(song); audio.replaceCurrentItem(with: item)
             itemStatus = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
                 Task { @MainActor in
                     guard let self, self.audio.currentItem === item else { return }
-                    if item.status == .failed { self.pause(); self.library.message = item.error?.localizedDescription ?? "No se pudo reproducir este archivo." }
+                    if item.status == .failed {
+                        if self.remote?.item === item { self.streamFailed() }
+                        else { self.pause(); self.library.message = item.error?.localizedDescription ?? "No se pudo reproducir este archivo." }
+                    }
                     else if item.status == .readyToPlay { self.resolveDuration(item, file: file, revision: revision); if let target = self.pendingSeek { self.pendingSeek = nil; self.performSeek(target) } }
                 }
             }
@@ -103,12 +120,34 @@ import UIKit
             // leave the seek gate waiting for a completion that never arrives.
             if position > 0 { pendingSeek = position }
             audio.play(); playing = true; lastPersist = position
+            buffering = stream != nil
             observeClock(); persist(); nowPlaying()
-        } catch { library.message = error.localizedDescription; pause() }
+            if stream != nil { library.connection?.prepare(song) }
+        } catch { stream?.close(); library.message = error.localizedDescription; pause() }
+    }
+    /// The PC went away for longer than the buffer. Keep the place and continue when it returns.
+    private func streamFailed() {
+        let place = position, refused = remote?.refused
+        pause()
+        remote?.close(); remote = nil
+        itemStatus = nil; itemDuration = nil; seekRequest = UUID(); seeking = false; pendingSeek = nil
+        audio.replaceCurrentItem(with: nil)
+        position = place; persist(); nowPlaying()
+        if let refused { library.message = refused; return }
+        lostAt = Date()
+        library.message = "Tu PC dejó de responder. La canción seguirá sola si vuelve en los próximos minutos."
+        library.connection?.wake()
+    }
+    /// Called when the PC answers again.
+    func connectionRecovered() {
+        guard let lost = lostAt else { return }
+        lostAt = nil
+        guard Date().timeIntervalSince(lost) < 600, !playing, let current, audio.currentItem == nil else { return }
+        start(current, from: position)
     }
     func resume() {
-        guard let song = current else { if let first = library.downloaded.first { play(first, ids: library.downloaded.map(\.id)) }; return }
-        if audio.currentItem == nil { if context.isEmpty { context = library.songOrder(for: collection).apply(library.downloaded).map(\.id) }; start(song, from: library.state.files[song.id]?.duration != nil && duration > 0 && position >= duration - 0.5 ? 0 : position); return }
+        guard let song = current else { let list = library.playable; if let first = list.first { play(first, ids: list.map(\.id)) }; return }
+        if audio.currentItem == nil { if context.isEmpty { context = library.songOrder(for: collection).apply(library.playable).map(\.id) }; start(song, from: library.state.files[song.id]?.duration != nil && duration > 0 && position >= duration - 0.5 ? 0 : position); return }
         if duration > 0 && position >= duration - 0.5 { seek(0) }
         do { try activate(); audio.play(); playing = true; observeClock(); nowPlaying() }
         catch { library.message = error.localizedDescription }
@@ -116,7 +155,7 @@ import UIKit
     func pause() {
         sampleListening(); library.listening.flush()
         if !seeking, audio.currentItem?.status == .readyToPlay { position = bounded(audio.currentTime().seconds) }
-        audio.pause(); playing = false
+        audio.pause(); playing = false; buffering = false; lostAt = nil
         clockGeneration = UUID()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         clockTask?.cancel(); clockTask = nil
@@ -130,7 +169,7 @@ import UIKit
         persist()
     }
     func toggleRepeat() { repeatAll.toggle(); persist() }
-    func unload(_ id: String) { if current?.id == id { pause(); itemStatus = nil; itemDuration = nil; seekRequest = UUID(); seeking = false; audio.replaceCurrentItem(with: nil) } }
+    func unload(_ id: String) { if current?.id == id, remote == nil { pause(); itemStatus = nil; itemDuration = nil; seekRequest = UUID(); seeking = false; audio.replaceCurrentItem(with: nil) } }
     func seek(_ seconds: Double) {
         sampleListening()
         guard current != nil else { return }
@@ -142,12 +181,12 @@ import UIKit
         let value = max(0, seconds.isFinite ? seconds : 0)
         return duration > 0 ? min(value, duration) : value
     }
-    private func resolveDuration(_ item: AVPlayerItem, file: URL, revision: String) {
+    private func resolveDuration(_ item: AVPlayerItem, file: URL?, revision: String) {
         guard audio.currentItem === item, let current else { return }
         let actual = item.duration.seconds
         guard actual.isFinite, actual > 0 else { return }
         if abs(duration - actual) > 0.001 { duration = actual; if !seeking { position = bounded(position) }; nowPlaying() }
-        library.recordPlaybackDuration(current.id, seconds: actual, file: file, revision: revision)
+        if let file { library.recordPlaybackDuration(current.id, seconds: actual, file: file, revision: revision) }
     }
     private func performSeek(_ seconds: Double) {
         guard let item = audio.currentItem else { return }
@@ -164,7 +203,7 @@ import UIKit
         }
     }
     func enqueue(_ id: String) {
-        guard library.file(id) != nil else { library.message = "Descarga esta canción antes de añadirla a la cola."; return }
+        guard let song = library.song(id), library.isPlayable(song) else { library.message = "Vincula tu PC o descarga esta canción antes de añadirla a la cola."; return }
         manualQueue.append(id); persist()
     }
     func removeManual(at offsets: IndexSet) { for index in offsets.sorted(by: >) where manualQueue.indices.contains(index) { manualQueue.remove(at: index) }; persist() }
@@ -172,13 +211,13 @@ import UIKit
         if let current { if !currentWasManual { heard.insert(current.id) }; history.append(current.id); historyManual.append(currentWasManual) }
         while !manualQueue.isEmpty {
             let id = manualQueue.removeFirst()
-            if let song = library.state.songs.first(where: { $0.id == id }), library.file(id) != nil { currentWasManual = true; start(song); return }
+            if let song = library.song(id), library.isPlayable(song) { currentWasManual = true; start(song); return }
         }
         currentWasManual = false
-        if upcoming.isEmpty && repeatAll { heard = []; upcoming = context.filter { library.isDownloaded($0) }; if shuffle { upcoming.shuffle() } }
+        if upcoming.isEmpty && repeatAll { heard = []; let available = Set(library.playable.map(\.id)); upcoming = context.filter { available.contains($0) }; if shuffle { upcoming.shuffle() } }
         while !upcoming.isEmpty {
             let id = upcoming.removeFirst()
-            if let song = library.state.songs.first(where: { $0.id == id }), library.file(id) != nil { start(song); return }
+            if let song = library.song(id), library.isPlayable(song) { start(song); return }
         }
         pause(); if current != nil { position = duration; persist(); nowPlaying() }
     }
@@ -200,12 +239,14 @@ import UIKit
         } else if collection == "favorites" { requested = library.state.songs.filter(\.favorite).map(\.id) }
         else { requested = library.state.songs.map(\.id) }
         let byId = Dictionary(uniqueKeysWithValues: library.state.songs.map { ($0.id, $0) })
-        let ids = library.songOrder(for: collection).apply(requested.compactMap { byId[$0] }).map(\.id).filter { library.isDownloaded($0) }
+        let ids = library.songOrder(for: collection).apply(requested.compactMap { byId[$0] }).filter { library.isPlayable($0) }.map(\.id)
         let old = Set(context); context = ids
         let eligible = Set(upcoming)
-        let additions = ids.filter { !old.contains($0) && !heard.contains($0) && $0 != current?.id && library.isDownloaded($0) }
-        if shuffle { upcoming = upcoming.filter { ids.contains($0) && library.isDownloaded($0) } + additions.shuffled() }
-        else { upcoming = ids.filter { (eligible.contains($0) || additions.contains($0)) && library.isDownloaded($0) } }
+        let additions = ids.filter { !old.contains($0) && !heard.contains($0) && $0 != current?.id }
+        let newcomers = Set(additions)
+        let eligibleIds = Set(ids)
+        if shuffle { upcoming = upcoming.filter { eligibleIds.contains($0) } + additions.shuffled() }
+        else { upcoming = ids.filter { eligible.contains($0) || newcomers.contains($0) } }
         if let current, let refreshed = library.state.songs.first(where: { $0.id == current.id }) { self.current = refreshed }
         persist()
     }
@@ -237,6 +278,8 @@ import UIKit
                     if ProcessInfo.processInfo.systemUptime - self.seekStarted < 5 { continue }
                     self.seekRequest = UUID(); self.seeking = false
                 }
+                let waiting = self.remote != nil && self.audio.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                if self.buffering != waiting { self.buffering = waiting }
                 let seconds = self.audio.currentTime().seconds
                 guard seconds.isFinite else { continue }
                 if let item, item.duration.seconds.isFinite, item.duration.seconds > 0 { self.duration = item.duration.seconds }

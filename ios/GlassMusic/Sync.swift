@@ -18,9 +18,11 @@ import UIKit
         try library.setLink(link); detail = "PC vinculada. Ya puedes sincronizar."
     }
     func sync() { begin(download: []) }
+    /// Same exchange as the button, without interrupting the user if the PC goes away.
+    func automatic() { guard library.state.link != nil else { return }; begin(download: [], quiet: true) }
     func download(_ ids: [String]) { begin(download: ids) }
     func cancel() { work?.cancel(); detail = "Cancelando…" }
-    private func begin(download ids: [String]) {
+    private func begin(download ids: [String], quiet: Bool = false) {
         guard !busy else { return }
         busy = true; progress = 0
         work = Task { [weak self] in
@@ -68,7 +70,7 @@ import UIKit
                         if result.applied { self.library.acknowledge(change) }
                         else if let remote = result.remotePlaylist { self.library.playlistConflict(remote) }
                         else if let conflict = result.conflict { self.library.conflict(change, remote: conflict) }
-                        else if let error = result.error { self.library.message = "Un cambio sigue pendiente: " + error }
+                        else if let error = result.error, !quiet { self.library.message = "Un cambio sigue pendiente: " + error }
                     }
                 }
                 try Task.checkCancellation()
@@ -116,11 +118,11 @@ import UIKit
                 }
                 self.library.flushMetadataBatch()
                 self.library.finishSync(); self.progress = 1
-                if !supportsPlaylists || !supportsListening { self.library.message = "Actualiza Glass Music en PC para sincronizar playlists del iPhone y sumar estadísticas. Tus cambios se conservan pendientes." }
-                self.detail = self.library.state.conflicts.isEmpty && (self.library.state.playlistConflicts?.isEmpty ?? true) && self.library.state.pending.isEmpty ? "Todo al día. Tu música está lista sin conexión." : "Quedan cambios pendientes. Revisa los avisos o los conflictos antes de volver a sincronizar."
+                if !quiet, !supportsPlaylists || !supportsListening { self.library.message = "Actualiza Glass Music en PC para sincronizar playlists del iPhone y sumar estadísticas. Tus cambios se conservan pendientes." }
+                self.detail = self.library.state.conflicts.isEmpty && (self.library.state.playlistConflicts?.isEmpty ?? true) && self.library.state.pending.isEmpty ? "Todo al día." : "Quedan cambios pendientes. Revisa los avisos o los conflictos antes de volver a sincronizar."
             } catch {
                 if Task.isCancelled { self.detail = "Transferencia pausada. Puedes volver a intentarlo." }
-                else { self.detail = "No se pudo sincronizar."; self.library.message = error.localizedDescription + "\nComprueba que ambos equipos estén en la misma red y Glass Music esté abierto en la PC." }
+                else { self.detail = "No se pudo sincronizar."; if !quiet { self.library.message = error.localizedDescription + "\nComprueba que ambos equipos estén en la misma red y Glass Music esté abierto en la PC." } }
             }
         }
     }

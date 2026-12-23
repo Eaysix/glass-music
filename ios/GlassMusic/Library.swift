@@ -22,6 +22,10 @@ import UIKit
     func endMetadataBatch() { flushMetadataBatch(); metadataBatch = false }
     private let imageCache = NSCache<NSString, UIImage>()
     var catalogChanged: (() -> Void)?
+    var linkChanged: (() -> Void)?
+    var connection: PCConnection?
+    /// Lets covers load as soon as the PC answers.
+    @Published var online = false
     init(database: SnapshotDatabase) throws { self.database = database; listening = ListeningStore(root: database.root); state = try database.load() }
     func songOrder(for source: String) -> SongOrder {
         SongOrder(rawValue: state.songOrders?[source] ?? "") ?? .oldest
@@ -86,17 +90,25 @@ import UIKit
     }
     func cover(_ id: String) -> UIImage? { cachedImage(id, url: database.coverURL(id)) }
     func isDownloaded(_ id: String) -> Bool { state.files[id] != nil }
+    /// Available in the linked PC even if it has never been downloaded.
+    func isStreamable(_ song: Song) -> Bool { connection != nil && state.link != nil && song.fileRevision != nil && !state.localIds.contains(song.id) }
+    func isPlayable(_ song: Song) -> Bool { isDownloaded(song.id) || isStreamable(song) }
+    func song(_ id: String) -> Song? { state.songs.first { $0.id == id } }
+    var playable: [Song] { state.songs.filter { isPlayable($0) } }
     var downloaded: [Song] { state.songs.filter { isDownloaded($0.id) } }
     func setLink(_ link: Link) throws {
         if let current = state.link, current.serverId != link.serverId {
             throw AppError.message("Desvincula la PC anterior antes de conectar otra. Tus descargas se conservarán.")
         }
+        let moved = state.link?.deviceId == link.deviceId
         state.link = link; persist()
+        if !moved { linkChanged?() }
     }
     func unlink() {
         if let link = state.link { DeviceKeychain.remove(link.serverId) }
         state.localIds.formUnion(state.songs.filter { file($0.id) != nil }.map(\.id))
         state.link = nil; state.pending.removeAll(); state.conflicts.removeAll(); state.playlistConflicts = nil; state.resumes.removeAll(); persist()
+        linkChanged?(); catalogChanged?()
     }
     func merge(_ manifest: Manifest) throws {
         guard manifest.protocolVersion == 1, manifest.serverId == state.link?.serverId else { throw AppError.message("La PC y el iPhone no usan el mismo protocolo.") }

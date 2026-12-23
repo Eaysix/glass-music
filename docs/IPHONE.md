@@ -7,12 +7,12 @@ Esta versión usa SwiftUI y AVPlayer en iOS 17 o posterior. Reproduce FLAC/MP3 d
 1. Instalar el compañero Windows 1.0.0-rc.7. En Ajustes → iPhone, activar la conexión local. Si Windows solicita acceso de red, permitirlo en la red privada de confianza.
 2. Conectar PC e iPhone a la misma red. En la PC, elegir la dirección de esa red y generar el QR. Caduca a los cinco minutos y solo sirve una vez.
 3. En iPhone, abrir Sincronizar → Vincular mi PC, permitir acceso a la red local y escanear el QR. También se puede pegar el código completo.
-4. Sincronizar para ver la colección de la PC. Descargar las canciones o una playlist. Solo las descargas se reproducen sin conexión; ver el catálogo no descarga toda la música.
-5. Para actualizar letras, favoritas y progreso, mantener Glass Music abierto en la PC, activar su conexión local y pulsar Sincronizar en el teléfono. La sincronización es manual y no usa datos móviles.
+4. Sincronizar para ver la colección de la PC. Tocar cualquier canción la reproduce desde la PC sin descargarla. Descargar es opcional, para escuchar sin la PC.
+5. Solo se vincula una vez. Con la app abierta o sonando, el iPhone se conecta a la PC encendida en la misma red y sincroniza al reconectar y cada 10 minutos. El botón Sincronizar sigue disponible. No usa datos móviles ni funciona fuera de la red local.
 
 La PC envía canciones, portadas, playlists, letras editadas y sus tiempos. Las letras y favoritas editadas en el iPhone se envían a la PC al sincronizar. Si ambos equipos editaron la misma letra, se conservan ambas versiones hasta elegir una. El progreso permite continuar en el otro dispositivo sin cambiar de canción automáticamente. Las playlists creadas en el teléfono se envían a la PC al sincronizar, junto con sus portadas y las estadísticas de escucha. Los archivos originales de la PC no se modifican.
 
-Descargar una canción copia el archivo completo al almacenamiento de la app. Quitar una descarga libera esa copia y conserva los datos; no borra el original de la PC. Desinstalar la app elimina sus descargas y datos locales. Si cambia la IP de la PC, generar otro QR para renovar su dirección. No exponer el puerto 38473 a internet.
+Descargar una canción copia el archivo completo al almacenamiento de la app. Quitar una descarga libera esa copia y conserva los datos; no borra el original de la PC. Desinstalar la app elimina sus descargas y datos locales. Si cambia la IP de la PC, el iPhone la busca en su misma red /24 y solo acepta el certificado fijado; si no la encuentra, generar otro QR. No exponer el puerto 38473 a internet.
 
 ## IPA sin firma
 

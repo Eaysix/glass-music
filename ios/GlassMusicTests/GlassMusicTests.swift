@@ -302,6 +302,29 @@ final class GlassMusicTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = try Library(database: SnapshotDatabase(root: folder))
         try library.setLink(link); try library.merge(manifest)
+        // Stream both formats through the pinned TLS server without storing any file.
+        XCTAssertFalse(library.isPlayable(song))
+        library.connection = PCConnection(library: library)
+        XCTAssertTrue(library.isPlayable(song))
+        let answer = await client.ping(playing: true)
+        XCTAssertEqual(answer, .online)
+        var wrong = link; wrong.fingerprint = String(repeating: "0", count: 64)
+        let impostor = await LANClient(link: wrong, token: "never-sent").ping(playing: false)
+        XCTAssertEqual(impostor, .unreachable)
+        let player = MusicPlayer(library: library)
+        for track in manifest.tracks {
+            player.play(track, ids: manifest.tracks.map(\.id))
+            for _ in 0..<150 { if player.position > 1 { break }; try await Task.sleep(nanoseconds: 100_000_000) }
+            XCTAssertEqual(player.current?.id, track.id)
+            XCTAssertGreaterThan(player.position, 1)
+            XCTAssertEqual(player.duration, 16, accuracy: 0.5)
+            player.seek(9)
+            for _ in 0..<150 { if player.position > 10 { break }; try await Task.sleep(nanoseconds: 100_000_000) }
+            XCTAssertGreaterThan(player.position, 9.5)
+            XCTAssertNil(library.file(track.id))
+        }
+        player.pause()
+        XCTAssertNil(library.message)
         let file = try await client.audio(song, resumeFile: library.database.resumeURL(song.id))
         try library.install(file, song: song)
         let stored = try XCTUnwrap(library.file(song.id))

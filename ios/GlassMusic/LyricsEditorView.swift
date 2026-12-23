@@ -26,8 +26,8 @@ struct LyricsEditorView: View {
                     timingList
                     HStack {
                         Button(player.current?.id == song.id && player.playing ? "Pausar" : "Reproducir") {
-                            if player.current?.id == song.id { player.toggle() } else { player.play(song, ids: library.downloaded.map(\.id)) }
-                        }.buttonStyle(.bordered).disabled(library.file(song.id) == nil).accessibilityIdentifier("lyrics-transport")
+                            if player.current?.id == song.id { player.toggle() } else { player.play(song, ids: library.playable.map(\.id)) }
+                        }.buttonStyle(.bordered).disabled(!library.isPlayable(song)).accessibilityIdentifier("lyrics-transport")
                         Text(clock(player.position)).monospacedDigit(); Spacer()
                         Button("Deshacer") { draft.undoMark() }.disabled(!draft.canUndo)
                     }
