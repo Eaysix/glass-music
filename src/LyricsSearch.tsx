@@ -2,6 +2,7 @@ import { t } from "./i18n";
 import { useState } from "react";
 import type { Track } from "./types";
 import { searchLyrics, lyricText, type LyricResult } from "./lyrics-search";
+import { isTimed, searchTitle, sortResults } from "./lyrics-match";
 export default function LyricsSearch({
   track,
   apply,
@@ -12,6 +13,7 @@ export default function LyricsSearch({
   const [results, setResults] = useState<LyricResult[]>([]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [applied, setApplied] = useState("");
   const [selected, setSelected] = useState<LyricResult>();
   return (
     <section className="lyrics-search">
@@ -22,8 +24,14 @@ export default function LyricsSearch({
           setBusy(true);
           setError("");
           try {
-            const found = await searchLyrics(track);
-            setResults(found);
+            setApplied("");
+            let found = await searchLyrics(track);
+            const title = searchTitle(track.title);
+            if (!found.length && title !== track.title) {
+              await new Promise((resolve) => setTimeout(resolve, 900));
+              found = await searchLyrics({ ...track, title });
+            }
+            setResults(sortResults(found, track));
             if (!found.length)
               setError(
                 t("Sin coincidencias. Puedes escribir la letra manualmente."),
@@ -41,6 +49,7 @@ export default function LyricsSearch({
         {t("Envía título y artista a LRCLIB. El audio se queda en tu equipo.")}
       </small>
       {error && <p role="status">{error}</p>}
+      {applied && <p role="status">{applied}</p>}
       {results.length > 0 && (
         <select
           aria-label={t("Coincidencia de letra")}
@@ -65,6 +74,13 @@ export default function LyricsSearch({
             type="button"
             onClick={() => {
               apply(lyricText(selected));
+              setApplied(
+                isTimed(lyricText(selected))
+                  ? t("Esta letra trae tiempos: al guardar seguirá la canción.")
+                  : t(
+                      "Esta letra no trae tiempos. Márcalos en Sincronizar líneas.",
+                    ),
+              );
               setResults([]);
               setSelected(undefined);
             }}

@@ -118,3 +118,8 @@ El usuario informó aproximadamente 8% de CPU y menos de 300 MB de RAM con 0.1.2
 - Con la conexión activa, cerrar la ventana pausa la música de la PC, guarda la cola y deja Glass Music en la bandeja. Salir del menú de la bandeja cierra la app. Abrirla otra vez muestra la ventana existente.
 - Mientras un teléfono reproduce, se aplaza la suspensión por inactividad de Windows. No evita apagar, cerrar la tapa ni suspender manualmente.
 - Los teléfonos reproducen por rangos TLS sin guardar el archivo. Descargar es opcional. Sigue limitado a la red local.
+
+## Acomodar canciones e IA local
+
+- Separar `Canción - Artista` usando lo que se repite en la biblioteca; no requiere IA. Solo afecta canciones sin artista. Vista previa editable, aplicación explícita y deshacer mientras la ventana siga abierta. No modifica archivos.
+- Gemma es opcional y solo revisa nombres dudosos, a través de un servidor en 127.0.0.1. Se descarta cualquier respuesta con texto que no esté en el nombre original.

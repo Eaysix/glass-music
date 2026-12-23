@@ -4343,3 +4343,55 @@ button:active:not(:disabled) {
   font: inherit;
   color: var(--muted);
 }
+.editor.organize {
+  width: min(860px, calc(100vw / var(--ui-scale, 1) - 40px));
+}
+.organize-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow: auto;
+}
+.organize-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+.organize-list li > div {
+  flex: 1;
+  min-width: 0;
+}
+.organize-list li.doubtful small::after {
+  content: " ?";
+  color: var(--accent);
+}
+.organize-list small,
+.organize-ai {
+  color: var(--muted);
+  font-size: 12px;
+}
+.organize-fields,
+.organize-ai,
+.organize-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.organize-fields {
+  margin-top: 6px;
+}
+.organize-ai {
+  padding: 8px 0 12px;
+}
+.organize-ai span {
+  flex: 1;
+}
+.organize-actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}

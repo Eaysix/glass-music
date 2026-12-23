@@ -1,3 +1,4 @@
+mod ai;
 mod audio;
 mod audio_device;
 mod background;
@@ -718,6 +719,8 @@ pub fn run() {
             let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
+            ai::ai_find,
+            ai::ai_ask,
             load_library,
             load_settings,
             save_settings,

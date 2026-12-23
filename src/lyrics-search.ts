@@ -13,7 +13,15 @@ let nextRequest = 0;
 let chain: Promise<unknown> = Promise.resolve();
 const cache = new Map<string, LyricResult[]>();
 export function lyricText(result: LyricResult) {
-  return result.syncedLyrics?.trim() || result.plainLyrics?.trim() || "";
+  const text = result.syncedLyrics?.trim() || result.plainLyrics?.trim() || "";
+  // Some uploads use [hh:mm:ss.xx] or a decimal comma, which players show as plain text.
+  return text
+    .replace(
+      /\[(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})\]/g,
+      (_, h, m, s, f) =>
+        `[${String(Number(h) * 60 + Number(m)).padStart(2, "0")}:${s}.${f}]`,
+    )
+    .replace(/\[(\d+:\d{2}),(\d{1,3})\]/g, "[$1.$2]");
 }
 export function exactLyric(
   result: LyricResult,

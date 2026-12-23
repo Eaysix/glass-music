@@ -1,4 +1,80 @@
 export const messages: Record<string, Record<string, string>> = {
+  "Acomodar canciones": {
+    en: "Organize songs",
+    de: "Songs ordnen",
+    "zh-CN": "整理歌曲",
+  },
+  "Separa el título y el artista que vienen juntos en el nombre. Revisa la lista y aplica solo lo correcto; tus archivos no se modifican.":
+    {
+      en: "Separates the title and artist that are together in the name. Check the list and apply only what is right; your files are not modified.",
+      de: "Trennt Titel und Künstler, die zusammen im Namen stehen. Prüfe die Liste und übernimm nur das Richtige; deine Dateien bleiben unverändert.",
+      "zh-CN":
+        "拆分名称中混在一起的标题和艺人。请检查列表，只应用正确的项目；不会修改你的文件。",
+    },
+  "Buscando Gemma en tu PC…": {
+    en: "Looking for Gemma on your PC…",
+    de: "Gemma wird auf deinem PC gesucht…",
+    "zh-CN": "正在电脑上查找 Gemma…",
+  },
+  "{count} dudosas. {model} puede revisarlas en tu PC.": {
+    en: "{count} unclear. {model} can check them on your PC.",
+    de: "{count} unklar. {model} kann sie auf deinem PC prüfen.",
+    "zh-CN": "{count} 首不确定。{model} 可在你的电脑上检查。",
+  },
+  "{count} dudosas. Para revisarlas con Gemma, abre el programa donde la usas y activa su servidor local.":
+    {
+      en: "{count} unclear. To check them with Gemma, open the program you use it in and turn on its local server.",
+      de: "{count} unklar. Öffne zum Prüfen mit Gemma das zugehörige Programm und aktiviere dessen lokalen Server.",
+      "zh-CN":
+        "{count} 首不确定。要用 Gemma 检查，请打开运行它的程序并启用本地服务器。",
+    },
+  "Revisar con Gemma": {
+    en: "Check with Gemma",
+    de: "Mit Gemma prüfen",
+    "zh-CN": "用 Gemma 检查",
+  },
+  "Buscar otra vez": {
+    en: "Search again",
+    de: "Erneut suchen",
+    "zh-CN": "重新查找",
+  },
+  Detener: { en: "Stop", de: "Stoppen", "zh-CN": "停止" },
+  "Gemma está revisando {done} de {total}…": {
+    en: "Gemma is checking {done} of {total}…",
+    de: "Gemma prüft {done} von {total}…",
+    "zh-CN": "Gemma 正在检查 {done}/{total}…",
+  },
+  "Gemma resolvió {solved} de {total}. Revísalas antes de aplicar.": {
+    en: "Gemma solved {solved} of {total}. Check them before applying.",
+    de: "Gemma hat {solved} von {total} gelöst. Prüfe sie vor dem Übernehmen.",
+    "zh-CN": "Gemma 解决了 {solved}/{total}。应用前请检查。",
+  },
+  "{count} canciones acomodadas.": {
+    en: "{count} songs organized.",
+    de: "{count} Songs geordnet.",
+    "zh-CN": "已整理 {count} 首歌曲。",
+  },
+  "Se restauraron los nombres anteriores.": {
+    en: "The previous names were restored.",
+    de: "Die vorherigen Namen wurden wiederhergestellt.",
+    "zh-CN": "已恢复之前的名称。",
+  },
+  "Aplicar a {name}": {
+    en: "Apply to {name}",
+    de: "Auf {name} anwenden",
+    "zh-CN": "应用到 {name}",
+  },
+  "Aplicar a {count} canciones": {
+    en: "Apply to {count} songs",
+    de: "Auf {count} Songs anwenden",
+    "zh-CN": "应用到 {count} 首歌曲",
+  },
+  "Intercambiar título y artista": {
+    en: "Swap title and artist",
+    de: "Titel und Künstler tauschen",
+    "zh-CN": "交换标题和艺人",
+  },
+  Deshacer: { en: "Undo", de: "Rückgängig", "zh-CN": "撤销" },
   Sincronizar: { en: "Sync", de: "Synchronisieren", "zh-CN": "同步" },
   "Tu música, también en el teléfono": {
     en: "Your music, on your phone too",
@@ -73,13 +149,23 @@ export const messages: Record<string, Record<string, string>> = {
     de: "Liedtextsuche stoppen",
     "zh-CN": "停止歌词搜索",
   },
-  "Buscará letras faltantes en LRCLIB usando título y artista de esta lista. No envía audio ni reemplaza tus letras guardadas. ¿Continuar?":
+  "Buscará letras en LRCLIB usando título y artista de esta lista. No envía audio. Una letra guardada sin tiempos solo se cambia por la misma letra sincronizada. Si Gemma está abierta en tu PC, elegirá entre los resultados dudosos. ¿Continuar?":
     {
-      en: "Find missing lyrics on LRCLIB using titles and artists in this list. Audio is not sent and saved lyrics are kept. Continue?",
-      de: "Fehlende Liedtexte mit Titel und Interpret dieser Liste auf LRCLIB suchen. Audio wird nicht gesendet und gespeicherte Texte bleiben erhalten. Fortfahren?",
+      en: "This will search LRCLIB for lyrics using the title and artist of this list. No audio is sent. Saved lyrics without times are only replaced by the same lyrics with times. If Gemma is open on your PC, it will choose among unclear results. Continue?",
+      de: "LRCLIB wird mit Titel und Künstler dieser Liste nach Songtexten durchsucht. Audio wird nicht gesendet. Gespeicherte Texte ohne Zeiten werden nur durch denselben synchronisierten Text ersetzt. Wenn Gemma auf deinem PC läuft, wählt es bei unklaren Treffern aus. Fortfahren?",
       "zh-CN":
-        "使用此列表中的歌名和歌手在 LRCLIB 搜索缺失的歌词。不发送音频，也不替换已保存的歌词。继续吗？",
+        "将使用此列表的标题和艺人在 LRCLIB 中搜索歌词。不会发送音频。没有时间信息的已保存歌词只会替换为相同内容的同步歌词。如果电脑上已打开 Gemma，它会在不确定的结果中选择。是否继续？",
     },
+  "Esta letra trae tiempos: al guardar seguirá la canción.": {
+    en: "These lyrics have times: once saved they will follow the song.",
+    de: "Dieser Text enthält Zeiten: Nach dem Speichern folgt er dem Song.",
+    "zh-CN": "此歌词包含时间信息：保存后会跟随歌曲。",
+  },
+  "Esta letra no trae tiempos. Márcalos en Sincronizar líneas.": {
+    en: "These lyrics have no times. Mark them in the line sync tab.",
+    de: "Dieser Text enthält keine Zeiten. Markiere sie im Tab zur Zeilensynchronisierung.",
+    "zh-CN": "此歌词没有时间信息。请在逐行同步标签页中标记。",
+  },
   "Letras: {saved} guardadas · {skipped} por revisar": {
     en: "Lyrics: {saved} saved · {skipped} to review",
     de: "Liedtexte: {saved} gespeichert · {skipped} zu prüfen",

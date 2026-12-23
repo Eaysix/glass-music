@@ -90,6 +90,15 @@ export async function updateTrack(
   );
   return track;
 }
+export type LocalAI = { port: number; program: string; model: string };
+export const findLocalAI = (): Promise<LocalAI | null> =>
+  native ? invoke("ai_find") : Promise.resolve(null);
+export const askLocalAI = (
+  ai: LocalAI,
+  system: string,
+  user: string,
+  schema: unknown,
+): Promise<string> => invoke("ai_ask", { ai, system, user, schema });
 export const getLyrics = async (id: string): Promise<string> =>
   native
     ? invoke("get_lyrics", { id })

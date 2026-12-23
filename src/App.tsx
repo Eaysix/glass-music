@@ -1,5 +1,18 @@
-import { searchLyrics, exactLyric, lyricText } from "./lyrics-search";
+import { searchLyrics, lyricText } from "./lyrics-search";
+import {
+  bestLyric,
+  doubtfulLyrics,
+  isTimed,
+  pickInstructions,
+  pickQuestion,
+  pickSchema,
+  readPick,
+  sameWords,
+  searchTitle,
+} from "./lyrics-match";
 import LyricsSearch from "./LyricsSearch";
+import OrganizeDialog from "./OrganizeDialog";
+import { suggest } from "./organize";
 import { useListeningRecorder, ListeningDialog } from "./listening";
 import { t as tr, useLanguage, setLanguage, dateLabel } from "./i18n";
 import {
@@ -804,6 +817,8 @@ export default function App() {
       visibleTracks.length,
       Math.ceil((scroll + listHeight) / 76) + 4,
     );
+  const suggestions = useMemo(() => suggest(tracks), [tracks]);
+  const [showOrganize, setShowOrganize] = useState(false);
   const [fetchingLyrics, setFetchingLyrics] = useState(false);
   const stopLyrics = useRef(false);
   async function fillMissingLyrics() {
@@ -814,7 +829,7 @@ export default function App() {
     if (
       !window.confirm(
         tr(
-          "Buscará letras faltantes en LRCLIB usando título y artista de esta lista. No envía audio ni reemplaza tus letras guardadas. ¿Continuar?",
+          "Buscará letras en LRCLIB usando título y artista de esta lista. No envía audio. Una letra guardada sin tiempos solo se cambia por la misma letra sincronizada. Si Gemma está abierta en tu PC, elegirá entre los resultados dudosos. ¿Continuar?",
         ),
       )
     )
@@ -824,16 +839,45 @@ export default function App() {
     let saved = 0,
       skipped = 0;
     try {
+      let ai = await api.findLocalAI().catch(() => null);
       for (const track of visibleTracks) {
         if (stopLyrics.current) break;
         const original = await api.getLyrics(track.id);
-        if (original.trim()) continue;
-        const results = await searchLyrics(track);
-        const match = results
-          .filter((r) => exactLyric(r, track))
-          .sort(
-            (a, b) => Number(!!b.syncedLyrics) - Number(!!a.syncedLyrics),
-          )[0];
+        if (isTimed(original)) continue;
+        const pause = () => new Promise((resolve) => setTimeout(resolve, 900));
+        let results = await searchLyrics(track);
+        const shorter = searchTitle(track.title);
+        if (!bestLyric(results, track) && shorter !== track.title) {
+          await pause();
+          results = [
+            ...results,
+            ...(await searchLyrics({ ...track, title: shorter })),
+          ];
+        }
+        let match = bestLyric(results, track);
+        const doubtful = match ? [] : doubtfulLyrics(results, track);
+        if (doubtful.length && ai) {
+          try {
+            match = readPick(
+              await api.askLocalAI(
+                ai,
+                pickInstructions,
+                pickQuestion(track, doubtful),
+                pickSchema,
+              ),
+              doubtful,
+            );
+          } catch {
+            ai = null; // It was closed: continue without it.
+          }
+        }
+        // Saved lyrics only gain times; their words are never replaced by others.
+        if (
+          match &&
+          original.trim() &&
+          !(isTimed(lyricText(match)) && sameWords(original, lyricText(match)))
+        )
+          match = undefined;
         if (match && (await api.getLyrics(track.id)) === original) {
           await api.saveLyrics(track.id, lyricText(match), original);
           if (latest.current.settings.queue.current === track.id)
@@ -1561,6 +1605,14 @@ export default function App() {
                       ? tr("Detener búsqueda de letras")
                       : tr("Buscar letras faltantes")}
                   </button>
+                  {suggestions.length > 0 && (
+                    <button
+                      className="secondary"
+                      onClick={() => setShowOrganize(true)}
+                    >
+                      {tr("Acomodar canciones")}
+                    </button>
+                  )}
                   {selectedPlaylist && (
                     <button
                       className="secondary"
@@ -2742,6 +2794,15 @@ export default function App() {
       {showStats && (
         <ListeningDialog tracks={tracks} close={() => setShowStats(false)} />
       )}
+      {showOrganize && (
+        <OrganizeDialog
+          suggestions={suggestions}
+          tracks={tracks}
+          theme={settings.appearance.theme}
+          change={changeTrack}
+          close={() => setShowOrganize(false)}
+        />
+      )}
       {modal && (
         <Editor
           modal={modal}
@@ -2860,6 +2921,8 @@ function Editor({
     [error, setError] = useState(""),
     [saving, setSaving] = useState(false);
   const [lyricError, setLyricError] = useState("");
+  // Remounts the editor so an older timing draft cannot hide the chosen lyrics.
+  const [lyricVersion, setLyricVersion] = useState(0);
   useEffect(() => {
     if (!lyricError) setError("");
   }, [lyricError]);
@@ -3073,10 +3136,18 @@ function Editor({
           </>
         )}
         {modal.type === "lyrics" && lyricTrack && (
-          <LyricsSearch key={modal.id} track={lyricTrack} apply={setText} />
+          <LyricsSearch
+            key={modal.id}
+            track={lyricTrack}
+            apply={(value) => {
+              setText(value);
+              setLyricVersion((n) => n + 1);
+            }}
+          />
         )}
         {modal.type === "lyrics" && (
           <LyricsEditor
+            key={lyricVersion}
             text={text}
             setText={setText}
             active={lyricActive}
