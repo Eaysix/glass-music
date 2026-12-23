@@ -32,6 +32,15 @@ struct Hub {
     invitation: Mutex<Option<Invitation>>,
     changed: Arc<dyn Fn() + Send + Sync>,
     resume: Mutex<Option<Arc<dyn Fn() -> Option<Resume> + Send + Sync>>>,
+    activity: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+}
+impl Hub {
+    fn active(&self) {
+        let callback = self.activity.lock().ok().and_then(|a| a.clone());
+        if let Some(callback) = callback {
+            callback();
+        }
+    }
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,7 +64,6 @@ pub struct Status {
 pub struct Server {
     hub: Arc<Hub>,
     handle: axum_server::Handle,
-    addresses: Vec<String>,
     port: u16,
     fingerprint: String,
     pub certificate: Vec<u8>,
@@ -106,9 +114,11 @@ impl Server {
             invitation: Mutex::new(None),
             changed: Arc::new(changed),
             resume: Mutex::new(None),
+            activity: Mutex::new(None),
         });
         let router = Router::new()
             .route("/v1/pair", post(pair))
+            .route("/v1/ping", get(ping))
             .route("/v1/manifest", get(manifest))
             .route("/v1/lyrics/{id}", get(lyrics))
             .route("/v1/file/{id}", get(media))
@@ -126,20 +136,9 @@ impl Server {
                 .serve(router.into_make_service_with_connect_info::<SocketAddr>())
                 .await;
         });
-        let mut addresses: Vec<String> = if_addrs::get_if_addrs()
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|i| match i.ip() {
-                IpAddr::V4(ip) if ip.is_private() && !ip.is_loopback() => Some(ip.to_string()),
-                _ => None,
-            })
-            .collect();
-        addresses.sort();
-        addresses.dedup();
         Ok(Self {
             hub,
             handle,
-            addresses,
             port,
             fingerprint,
             certificate: der,
@@ -153,11 +152,17 @@ impl Server {
             *p = Some(Arc::new(provider));
         }
     }
+    /// Called while a linked phone is listening, so the PC can postpone idle sleep.
+    pub fn set_activity(&self, callback: impl Fn() + Send + Sync + 'static) {
+        if let Ok(mut activity) = self.hub.activity.lock() {
+            *activity = Some(Arc::new(callback));
+        }
+    }
     pub fn status(&self) -> Result<Status> {
         Ok(Status {
             running: true,
             server_id: self.hub.store.server_id.clone(),
-            addresses: self.addresses.clone(),
+            addresses: local_addresses(),
             port: self.port,
             fingerprint: self.fingerprint.clone(),
             devices: self.hub.store.devices()?,
@@ -182,7 +187,7 @@ impl Server {
         })
     }
     pub fn invitation(&self, host: &str) -> Result<Pairing> {
-        if !self.addresses.iter().any(|a| a == host) && host != "127.0.0.1" {
+        if !local_addresses().iter().any(|a| a == host) && host != "127.0.0.1" {
             return Err("Choose a local network address".into());
         }
         let secret = random();
@@ -212,6 +217,20 @@ impl Drop for Server {
     fn drop(&mut self) {
         self.handle.graceful_shutdown(Some(Duration::from_secs(1)));
     }
+}
+// Read on demand: the router can assign another address while the server is running.
+fn local_addresses() -> Vec<String> {
+    let mut addresses: Vec<String> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|i| match i.ip() {
+            IpAddr::V4(ip) if ip.is_private() && !ip.is_loopback() => Some(ip.to_string()),
+            _ => None,
+        })
+        .collect();
+    addresses.sort();
+    addresses.dedup();
+    addresses
 }
 fn decode_certificate(pem: &str) -> Result<Vec<u8>> {
     use base64::Engine;
@@ -272,6 +291,19 @@ async fn pair(
     (hub.changed)();
     Ok(Json(response))
 }
+// Small heartbeat that lets linked phones keep the connection alive without syncing.
+async fn ping(
+    State(hub): State<Arc<Hub>>,
+    headers: HeaderMap,
+) -> ApiResult<Json<serde_json::Value>> {
+    auth(&hub, &headers)?;
+    if headers.contains_key("x-glass-playing") {
+        hub.active();
+    }
+    Ok(Json(
+        serde_json::json!({ "serverId": hub.store.server_id, "protocolVersion": 1 }),
+    ))
+}
 async fn manifest(State(hub): State<Arc<Hub>>, headers: HeaderMap) -> ApiResult<Json<Manifest>> {
     auth(&hub, &headers)?;
     let store = hub.store.clone();
@@ -326,6 +358,7 @@ async fn media(
         .store
         .media(&id)
         .map_err(|_| (StatusCode::NOT_FOUND, "Audio file unavailable on PC".into()))?;
+    hub.active();
     file_response(path, headers, true).await
 }
 async fn cover(
@@ -400,8 +433,10 @@ async fn file_response(path: PathBuf, headers: HeaderMap, ranges: bool) -> ApiRe
                         },
                     ))
                 });
-            let Some((from, to)) =
-                parsed.filter(|(from, to)| *from < size && *to >= *from && *to < size)
+            // Players may ask past the end; RFC 9110 requires clamping the last byte.
+            let Some((from, to)) = parsed
+                .map(|(from, to)| (from, to.min(size.saturating_sub(1))))
+                .filter(|(from, to)| *from < size && *to >= *from)
             else {
                 return Ok((
                     StatusCode::RANGE_NOT_SATISFIABLE,
