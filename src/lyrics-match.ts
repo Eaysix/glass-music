@@ -32,7 +32,10 @@ const timedFirst = (song: Song) => (a: LyricResult, b: LyricResult) =>
   Math.abs(a.duration - song.duration) - Math.abs(b.duration - song.duration);
 export const sortResults = (results: LyricResult[], song: Song) =>
   [...results].sort(timedFirst(song));
-export const bestLyric = (results: LyricResult[], song: Song) =>
+export const bestLyric = (
+  results: LyricResult[],
+  song: Song,
+): LyricResult | undefined =>
   results.filter((r) => sameSong(r, song)).sort(timedFirst(song))[0];
 /** Same length but a different name: only these are worth asking the model about. */
 export const doubtfulLyrics = (results: LyricResult[], song: Song) =>
