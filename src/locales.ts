@@ -10,12 +10,12 @@ export const messages: Record<string, Record<string, string>> = {
     de: "Von einem anderen Gerät fortsetzen",
     "zh-CN": "从其他设备继续",
   },
-  "Mantén Glass Music abierto en la PC y usa la misma red en tu teléfono. Si Windows pide acceso de red, permite la red privada. Al cerrar o desactivar la sincronización deja de compartir.":
+  "Se activa una vez y queda abierta. Al cerrar la ventana, Glass Music sigue junto al reloj para que tu teléfono reproduzca y sincronice en la misma red; para apagarlo usa Salir en ese icono. La PC debe estar encendida. Si Windows pide acceso de red, permite la red privada.":
     {
-      en: "Keep Glass Music open on your PC and connect your phone to the same network. If Windows asks for network access, allow the private network. Closing the app or turning off sync stops sharing.",
-      de: "Lass Glass Music auf dem PC geöffnet und verbinde dein Smartphone mit demselben Netzwerk. Erlaube bei einer Windows-Abfrage den Zugriff im privaten Netzwerk. Schließen oder Deaktivieren der Synchronisierung beendet die Freigabe.",
+      en: "Turn it on once and it stays on. When you close the window, Glass Music keeps running next to the clock so your phone can play and sync on the same network; to stop it, choose Salir (Exit) from that icon. The PC must be on. If Windows asks for network access, allow the private network.",
+      de: "Einmal aktivieren, dann bleibt es an. Wenn du das Fenster schließt, läuft Glass Music neben der Uhr weiter, damit dein Smartphone im selben Netzwerk abspielen und synchronisieren kann; zum Beenden wähle bei diesem Symbol Salir (Beenden). Der PC muss eingeschaltet sein. Erlaube bei einer Windows-Abfrage den Zugriff im privaten Netzwerk.",
       "zh-CN":
-        "保持电脑上的 Glass Music 打开，并将手机连接到同一网络。如果 Windows 请求网络访问，请允许专用网络。关闭应用或禁用同步后将停止共享。",
+        "开启一次后会保持启用。关闭窗口后，Glass Music 会继续在时钟旁运行，让手机在同一网络中播放和同步；要停止，请在该图标菜单中选择 Salir（退出）。电脑必须处于开机状态。如果 Windows 请求网络访问，请允许专用网络。",
     },
 
   "QR para vincular tu dispositivo": {

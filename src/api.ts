@@ -408,6 +408,8 @@ export const lanStart = (): Promise<LANStatus> =>
     : Promise.reject(
         new Error("La sincronización está disponible en la app de Windows."),
       );
+export const lanBackground = (): Promise<boolean> =>
+  native ? invoke("lan_background") : Promise.resolve(false);
 export const lanStop = (): Promise<void> => invoke("lan_stop");
 export const lanPair = (host: string): Promise<LANPairing> =>
   invoke("lan_pair", { host });

@@ -278,7 +278,7 @@ export default function LANPanel({
       )}
       <p className="settings-help">
         {t(
-          "Mantén Glass Music abierto en la PC y usa la misma red en tu teléfono. Si Windows pide acceso de red, permite la red privada. Al cerrar o desactivar la sincronización deja de compartir.",
+          "Se activa una vez y queda abierta. Al cerrar la ventana, Glass Music sigue junto al reloj para que tu teléfono reproduzca y sincronice en la misma red; para apagarlo usa Salir en ese icono. La PC debe estar encendida. Si Windows pide acceso de red, permite la red privada.",
         )}
       </p>
       {error && (

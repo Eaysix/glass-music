@@ -255,6 +255,56 @@ async fn tls_file_transfer_ranges_preconditions_and_cover_confinement() {
         .is_err());
 }
 #[tokio::test]
+async fn link_survives_a_restart_and_streams_ranges_while_reporting_activity() {
+    let f = Fixture::new();
+    let first = f.server().await;
+    let paired = pair(&first, &client(&first)).await;
+    let fingerprint = first.status().unwrap().fingerprint;
+    drop(first);
+    // Same identity and token after reopening the app, even on another port.
+    let server = f.server().await;
+    assert_eq!(server.status().unwrap().fingerprint, fingerprint);
+    let activity = Arc::new(AtomicUsize::new(0));
+    let count = activity.clone();
+    server.set_activity(move || {
+        count.fetch_add(1, Ordering::SeqCst);
+    });
+    let c = client(&server);
+    let base = format!("https://127.0.0.1:{}/v1", server.status().unwrap().port);
+    let ping = || c.get(format!("{base}/ping"));
+    assert_eq!(ping().send().await.unwrap().status(), 401);
+    let answer: Value = ping()
+        .bearer_auth(&paired.token)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(answer["serverId"], paired.server_id.as_str());
+    assert_eq!(activity.load(Ordering::SeqCst), 0);
+    ping()
+        .bearer_auth(&paired.token)
+        .header("X-Glass-Playing", "1")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(activity.load(Ordering::SeqCst), 1);
+    let chunk = c
+        .get(format!("{base}/file/one"))
+        .bearer_auth(&paired.token)
+        .header("Range", "bytes=19990-30000")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(chunk.status(), 206);
+    assert_eq!(chunk.headers()["content-range"], "bytes 19990-19999/20000");
+    assert_eq!(chunk.bytes().await.unwrap().as_ref(), &f.audio[19990..]);
+    assert_eq!(activity.load(Ordering::SeqCst), 2);
+}
+#[tokio::test]
 async fn lyrics_conflicts_are_non_destructive_and_resume_does_not_replace_pc_queue() {
     let f = Fixture::new();
     let events = Arc::new(AtomicUsize::new(0));

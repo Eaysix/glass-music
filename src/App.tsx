@@ -499,6 +499,11 @@ export default function App() {
                 0,
               )
               .catch(() => {});
+            // While sharing with a phone, the X only hides the window.
+            if (await api.lanBackground().catch(() => false)) {
+              closing = false;
+              return;
+            }
             await window.destroy();
           } catch (error) {
             closing = false;

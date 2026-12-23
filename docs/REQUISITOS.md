@@ -111,3 +111,10 @@ El usuario informó aproximadamente 8% de CPU y menos de 300 MB de RAM con 0.1.2
 - Letras: petición explícita de título/artista a LRCLIB, vista previa y elección de versión. Preferir LRC disponible, texto simple como respaldo. Guardar mediante los mecanismos existentes y conservar la edición manual. No transmitir audio al proveedor ni fabricar tiempos por palabra. Alineación automática de audio y conversión Lyricsfile por palabra quedan para evaluar posteriormente.
 - Android usa el protocolo v1 existente, TLS con certificado fijado al código de vinculación, token cifrado con Keystore y red Wi-Fi/Ethernet. Sin servidor externo. Descargas privadas, playlists y letras con conflictos, favoritas, punto de reproducción y acumulados por fuente para no duplicar minutos. No subir los audios importados en el móvil a Windows.
 - Reproducir desde la cabecera de una playlist elige una pista aleatoria; elegir una fila conserva esa selección y el modo aleatorio general se mantiene independiente.
+
+## Conexión continua y streaming local
+
+- La conexión local se activa una vez y se restaura al abrir la app. Desactivarla en Ajustes es la única forma de que no vuelva a abrirse.
+- Con la conexión activa, cerrar la ventana pausa la música de la PC, guarda la cola y deja Glass Music en la bandeja. Salir del menú de la bandeja cierra la app. Abrirla otra vez muestra la ventana existente.
+- Mientras un teléfono reproduce, se aplaza la suspensión por inactividad de Windows. No evita apagar, cerrar la tapa ni suspender manualmente.
+- Los teléfonos reproducen por rangos TLS sin guardar el archivo. Descargar es opcional. Sigue limitado a la red local.

@@ -1,5 +1,6 @@
 mod audio;
 mod audio_device;
+mod background;
 mod lan;
 mod media;
 mod presence;
@@ -670,17 +671,25 @@ fn initialize_database(conn: &Connection) -> rusqlite::Result<()> {
 }
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let instance = background::claim();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
+        .setup(move |app| {
+            if let Some(instance) = instance {
+                background::listen(app.handle().clone(), instance);
+            }
             let root = app.path().app_local_data_dir()?;
             fs::create_dir_all(root.join("covers"))?;
             let conn = Connection::open(root.join("library.db"))?;
             initialize_database(&conn)?;
             app.manage(Database(Mutex::new(conn)));
             app.manage(lan::Hub::default());
+            app.manage(lan::Quitting::default());
             app.manage(audio::Player::new());
             app.manage(presence::Presence::new());
+            // Without a tray, closing the window exits as before.
+            let _ = background::tray(app.handle());
+            tauri::async_runtime::spawn(lan::restore(app.handle().clone()));
             #[cfg(target_os = "windows")]
             {
                 fs::write(
@@ -729,6 +738,7 @@ pub fn run() {
             lan::lan_status,
             lan::lan_start,
             lan::lan_stop,
+            lan::lan_background,
             lan::lan_pair,
             lan::lan_revoke
         ])
