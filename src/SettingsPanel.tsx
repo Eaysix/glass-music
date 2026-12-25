@@ -1,4 +1,5 @@
 import LANPanel from "./LANPanel";
+import ExtensionsPanel from "./ExtensionsPanel";
 import { t, setLanguage, type Language } from "./i18n";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Check, Plus, UserRound } from "lucide-react";
@@ -11,6 +12,7 @@ const tabs = [
   ["discord", "Discord"],
   ["performance", "Rendimiento"],
   ["sync", "Sincronizar"],
+  ["extensions", "Extensiones"],
 ] as const;
 export default function SettingsPanel({
   settings: s,
@@ -66,6 +68,7 @@ export default function SettingsPanel({
         className="settings-content"
       >
         {tab === "sync" && <LANPanel resume={resumePhone} />}
+        {tab === "extensions" && <ExtensionsPanel />}
         {tab === "profile" && (
           <>
             <p className="modal-description">

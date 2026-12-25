@@ -415,3 +415,148 @@ export const lanRevoke = (id: string): Promise<void> =>
   invoke("lan_revoke", { id });
 
 export { mergePlaylists } from "./sharedPlaylists";
+
+// Extensiones de metadatos y letras (solo en la app de Windows).
+export interface ExtensionSetting {
+  key: string;
+  label: string;
+  type: string;
+  description: string;
+  default: unknown;
+  secret: boolean;
+  options: unknown[];
+}
+export interface ExtensionManifest {
+  id: string;
+  displayName: string;
+  version: string;
+  description: string;
+  author: string;
+  homepage: string;
+  types: string[];
+  network: string[];
+  storage: boolean;
+  settings: ExtensionSetting[];
+}
+export interface InstalledExtension {
+  manifest: ExtensionManifest;
+  enabled: boolean;
+  settings: Record<string, unknown>;
+  sha256: string;
+}
+export interface ExtensionListing {
+  extensions: InstalledExtension[];
+  broken: { id: string; error: string }[];
+}
+export interface ExtensionPreview {
+  manifest: ExtensionManifest;
+  sha256: string;
+  source: "zip" | "folder";
+  files: string[];
+  ignored: string[];
+}
+export interface ExtensionQuery {
+  title: string;
+  artist: string;
+  album: string;
+  duration: number;
+}
+export interface ProviderError {
+  providerId: string;
+  message: string;
+}
+export interface MetadataCandidate {
+  providerId: string;
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  albumArtist: string;
+  duration: number;
+  coverUrl: string | null;
+  releaseDate: string;
+  trackNumber: number | null;
+  discNumber: number | null;
+  isrc: string;
+}
+export interface LyricsCandidate {
+  providerId: string;
+  title: string;
+  artist: string;
+  synced: string | null;
+  plain: string | null;
+  instrumental: boolean;
+}
+export interface ExtensionSearch<T> {
+  results: T[];
+  errors: ProviderError[];
+}
+const nativeOnly = () =>
+  Promise.reject(
+    new Error("Las extensiones están disponibles en la app de Windows."),
+  );
+export const extensionQuery = (track: Track): ExtensionQuery => ({
+  title: track.title,
+  artist: track.artist,
+  album: track.album,
+  duration: track.duration,
+});
+export const listExtensions = (): Promise<ExtensionListing> =>
+  native
+    ? invoke("extensions_list")
+    : Promise.resolve({ extensions: [], broken: [] });
+// La ruta elegida se queda en el frontend; la instalación vuelve a comprobar su SHA-256.
+const pickedPaths = new Map<string, string>();
+export async function pickExtension(
+  folder: boolean,
+): Promise<ExtensionPreview | null> {
+  if (!native) return nativeOnly();
+  const path = await open({
+    directory: folder,
+    multiple: false,
+    filters: folder
+      ? undefined
+      : [{ name: "Extensión ZIP", extensions: ["zip"] }],
+  });
+  if (!path || typeof path !== "string") return null;
+  const preview = await invoke<ExtensionPreview>("extensions_inspect", {
+    path,
+  });
+  pickedPaths.set(preview.sha256, path);
+  return preview;
+}
+export function installExtension(
+  preview: ExtensionPreview,
+): Promise<InstalledExtension> {
+  const path = pickedPaths.get(preview.sha256);
+  if (!native || !path) return nativeOnly();
+  return invoke("extensions_install", { path, sha256: preview.sha256 });
+}
+export const setExtensionEnabled = (id: string, enabled: boolean) =>
+  native
+    ? invoke<void>("extensions_set_enabled", { id, enabled })
+    : nativeOnly();
+export const saveExtensionSettings = (
+  id: string,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> =>
+  native ? invoke("extensions_save_settings", { id, values }) : nativeOnly();
+export const removeExtension = (id: string) =>
+  native ? invoke<void>("extensions_remove", { id }) : nativeOnly();
+export const searchExtensionMetadata = (
+  query: ExtensionQuery,
+): Promise<ExtensionSearch<MetadataCandidate>> =>
+  native
+    ? invoke("extensions_search_metadata", { query, provider: null })
+    : nativeOnly();
+export const searchExtensionLyrics = (
+  query: ExtensionQuery,
+): Promise<ExtensionSearch<LyricsCandidate>> =>
+  native
+    ? invoke("extensions_search_lyrics", { query, provider: null })
+    : nativeOnly();
+export const fetchExtensionCover = (
+  provider: string,
+  url: string,
+): Promise<string> =>
+  native ? invoke("extensions_fetch_cover", { provider, url }) : nativeOnly();

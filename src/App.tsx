@@ -1,5 +1,6 @@
 import { searchLyrics, exactLyric, lyricText } from "./lyrics-search";
 import LyricsSearch from "./LyricsSearch";
+import MetadataSearch from "./MetadataSearch";
 import { useListeningRecorder, ListeningDialog } from "./listening";
 import { t as tr, useLanguage, setLanguage, dateLabel } from "./i18n";
 import {
@@ -3014,6 +3015,10 @@ function Editor({
                 onChange={(e) => setTrack({ ...track, album: e.target.value })}
               />
             </label>
+            <MetadataSearch
+              track={track}
+              apply={(patch) => setTrack((t) => t && { ...t, ...patch })}
+            />
             <p className="privacy-note">
               {tr(
                 "Se guarda en la biblioteca. El archivo original conserva sus etiquetas.",

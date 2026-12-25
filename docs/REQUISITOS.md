@@ -58,7 +58,7 @@ Reproductor personal de música local, principalmente FLAC y también MP3, con b
 - La cola y su orden persisten. La posición se guarda al pausar, adelantar o cerrar la app nativa; no se reanuda automáticamente al abrir.
 - Importar una ruta ya existente no vuelve a indexarla ni reemplaza ediciones. No hay deduplicación acústica.
 - Quitar una canción de la biblioteca conserva el archivo y la retira de playlists y cola.
-- No hay búsquedas online ni telemetría. Discord opcional usa IPC local; el cliente de Discord publica la actividad.
+- No hay telemetría. Las búsquedas online son opcionales y explícitas: LRCLIB y las extensiones activadas (ver «Extensiones»). Discord opcional usa IPC local; el cliente de Discord publica la actividad.
 
 ## Control de versiones
 
@@ -111,3 +111,13 @@ El usuario informó aproximadamente 8% de CPU y menos de 300 MB de RAM con 0.1.2
 - Letras: petición explícita de título/artista a LRCLIB, vista previa y elección de versión. Preferir LRC disponible, texto simple como respaldo. Guardar mediante los mecanismos existentes y conservar la edición manual. No transmitir audio al proveedor ni fabricar tiempos por palabra. Alineación automática de audio y conversión Lyricsfile por palabra quedan para evaluar posteriormente.
 - Android usa el protocolo v1 existente, TLS con certificado fijado al código de vinculación, token cifrado con Keystore y red Wi-Fi/Ethernet. Sin servidor externo. Descargas privadas, playlists y letras con conflictos, favoritas, punto de reproducción y acumulados por fuente para no duplicar minutos. No subir los audios importados en el móvil a Windows.
 - Reproducir desde la cabecera de una playlist elige una pista aleatoria; elegir una fila conserva esa selección y el modo aleatorio general se mantiene independiente.
+
+## Extensiones · acordado 2026-12-24
+
+- Motor propio en `crates/glass-extensions` (QuickJS vía `rquickjs`), compatible con el `manifest.json` y la API síncrona de las extensiones de Mornye/SpotiFLAC (`registerExtension`, `http`, `fetch`, `storage`, `log`, `utils`, `matching`). Escrito desde cero; no incluye código de Mornye.
+- Solo `metadata_provider` y `lyrics_provider`. Se rechazan `download_provider`, `signedSession`, `requiredRuntimeFeatures` y el permiso `file`. No se descarga audio ni se integra ningún servidor de descargas.
+- Red: todas las peticiones pasan por Rust, solo HTTPS a los dominios de `permissions.network`, sin IPs, sin redes locales (también tras resolver DNS), sin cookies, con redirecciones revisadas y límites de tamaño, peticiones, memoria y tiempo por llamada. Cada llamada usa un runtime nuevo.
+- Instalación solo desde un ZIP o carpeta local elegidos por el usuario, tras revisar nombre, dominios, almacenamiento y SHA-256. Se instala desactivada. Sin registros remotos por ahora.
+- Uso explícito: «Buscar datos con extensiones» en el editor de canción (vista previa, portada opcional descargada y reducida) y «Buscar con extensiones» en el editor de letras. Los resultados van al borrador; se guardan en la biblioteca, nunca en el archivo original.
+- Ajustes de cada extensión en `extensions/state.json` sin cifrar; datos propios en `extension_data/<id>/storage.json`. Quitar una extensión borra ambos y no toca la biblioteca.
+- Pendiente: análisis Hi-Res local (fase 3) y, si se decide, registros remotos con firma.

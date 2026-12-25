@@ -13,6 +13,15 @@ Tu música local, a tu manera. Reproductor para Windows centrado en FLAC y MP3, 
 - Sincronización local compatible con [iPhone](https://github.com/Eaysix/glass-music/tree/platform/ios) y [Android](https://github.com/Eaysix/glass-music/tree/platform/android). En Windows abre **Ajustes → Sincronizar**. iPhone permite QR o código; Android usa el código de vinculación. Cada móvil conserva sus descargas. Los archivos importados en el teléfono no se suben a la PC.
 - Pruebas automáticas y paquetes están separados. Las ramas de trabajo comprueban cambios sin entregar otro instalador. Los candidatos se generan explícitamente desde una rama release de la plataforma o con `package=true`. No se crean releases públicas automáticamente.
 
+## Extensiones (en desarrollo)
+
+**Ajustes → Extensiones** instala proveedores de **metadatos y letras** en JavaScript, compatibles con el formato de manifiesto de Mornye/SpotiFLAC. Elige un ZIP o una carpeta con `manifest.json` e `index.js`, revisa los dominios a los que se conectará y su SHA-256, e instálala; queda desactivada hasta que la actives.
+
+- En el editor de canción, **Buscar datos con extensiones** propone título, artista, álbum y portada. Eliges una versión y se aplica al borrador; el archivo original no cambia.
+- En el editor de letras, **Buscar con extensiones** se suma a LRCLIB.
+- Solo se envían título, artista, álbum y duración, y solo cuando pulsas el botón. Las extensiones solo usan HTTPS hacia los dominios que declaran, nunca la red local, y no leen tus archivos.
+- No se admiten extensiones de descarga de audio ni sesiones firmadas con servidores externos.
+
 ## Historial: Windows 1.0.0-rc.6
 
 Una sola acción **Añadir a la cola**: mantiene las canciones elegidas manualmente en orden de llegada, antes de continuar la lista automática. El botón de estadísticas junto a Ajustes abre minutos por semana, top 5 por tiempo y resumen anual. El historial empieza con esta actualización y se guarda localmente; PC y móviles suman sus acumulados al sincronizar versiones compatibles, sin duplicar los reintentos.

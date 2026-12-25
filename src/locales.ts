@@ -2101,4 +2101,167 @@ export const messages: Record<string, Record<string, string>> = {
       "zh-CN":
         "请保持电脑上的 Glass Music 开启，并让 iPhone 使用同一网络。若 Windows 请求网络访问，请允许专用网络。关闭应用或停用同步后，将停止共享。",
     },
+  Extensiones: { en: "Extensions", de: "Erweiterungen", "zh-CN": "扩展" },
+  Metadatos: { en: "Metadata", de: "Metadaten", "zh-CN": "元数据" },
+  Letras: { en: "Lyrics", de: "Songtexte", "zh-CN": "歌词" },
+  "Las extensiones buscan metadatos y letras solo cuando lo pides. No descargan audio ni leen tus archivos.":
+    {
+      en: "Extensions look up metadata and lyrics only when you ask. They don't download audio or read your files.",
+      de: "Erweiterungen suchen Metadaten und Songtexte nur auf deine Anfrage. Sie laden kein Audio herunter und lesen deine Dateien nicht.",
+      "zh-CN":
+        "扩展只会在你请求时查找元数据和歌词。它们不会下载音频，也不会读取你的文件。",
+    },
+  "Las extensiones están disponibles en la app de Windows.": {
+    en: "Extensions are available in the Windows app.",
+    de: "Erweiterungen sind in der Windows-App verfügbar.",
+    "zh-CN": "扩展可在 Windows 应用中使用。",
+  },
+  "Instalar desde ZIP": {
+    en: "Install from ZIP",
+    de: "Aus ZIP installieren",
+    "zh-CN": "从 ZIP 安装",
+  },
+  "Instalar desde carpeta": {
+    en: "Install from folder",
+    de: "Aus Ordner installieren",
+    "zh-CN": "从文件夹安装",
+  },
+  "Revisar extensión": {
+    en: "Review extension",
+    de: "Erweiterung prüfen",
+    "zh-CN": "检查扩展",
+  },
+  "Revisa antes de instalar": {
+    en: "Review before installing",
+    de: "Vor der Installation prüfen",
+    "zh-CN": "安装前请检查",
+  },
+  Tipo: { en: "Type", de: "Typ", "zh-CN": "类型" },
+  "Se conectará a": {
+    en: "Will connect to",
+    de: "Verbindet sich mit",
+    "zh-CN": "将连接到",
+  },
+  "Ningún sitio": {
+    en: "No sites",
+    de: "Keine Seiten",
+    "zh-CN": "不连接任何网站",
+  },
+  "Datos propios": { en: "Own data", de: "Eigene Daten", "zh-CN": "自有数据" },
+  "Guarda datos en este equipo": {
+    en: "Stores data on this computer",
+    de: "Speichert Daten auf diesem Computer",
+    "zh-CN": "在此电脑上保存数据",
+  },
+  "No guarda datos": {
+    en: "Stores no data",
+    de: "Speichert keine Daten",
+    "zh-CN": "不保存数据",
+  },
+  "Se ignorarán estos archivos: {p0}": {
+    en: "These files will be ignored: {p0}",
+    de: "Diese Dateien werden ignoriert: {p0}",
+    "zh-CN": "将忽略以下文件：{p0}",
+  },
+  "Solo instala extensiones de fuentes en las que confíes. Quedará desactivada hasta que la actives.":
+    {
+      en: "Only install extensions from sources you trust. It stays disabled until you turn it on.",
+      de: "Installiere nur Erweiterungen aus vertrauenswürdigen Quellen. Sie bleibt deaktiviert, bis du sie aktivierst.",
+      "zh-CN": "只安装来自你信任来源的扩展。在你启用之前，它将保持停用。",
+    },
+  "«{p0}» se instaló desactivada.": {
+    en: "“{p0}” was installed disabled.",
+    de: "„{p0}“ wurde deaktiviert installiert.",
+    "zh-CN": "“{p0}”已安装，目前处于停用状态。",
+  },
+  Instalar: { en: "Install", de: "Installieren", "zh-CN": "安装" },
+  Instaladas: { en: "Installed", de: "Installiert", "zh-CN": "已安装" },
+  "Todavía no hay extensiones.": {
+    en: "No extensions yet.",
+    de: "Noch keine Erweiterungen.",
+    "zh-CN": "还没有扩展。",
+  },
+  "Se conecta a {p0}": {
+    en: "Connects to {p0}",
+    de: "Verbindet sich mit {p0}",
+    "zh-CN": "连接到 {p0}",
+  },
+  "Sin conexión": { en: "Offline", de: "Ohne Verbindung", "zh-CN": "不联网" },
+  "Activar {p0}": {
+    en: "Enable {p0}",
+    de: "{p0} aktivieren",
+    "zh-CN": "启用 {p0}",
+  },
+  "Ocultar ajustes": {
+    en: "Hide settings",
+    de: "Einstellungen ausblenden",
+    "zh-CN": "隐藏设置",
+  },
+  Ajustes: { en: "Settings", de: "Einstellungen", "zh-CN": "设置" },
+  "Se quitará «{p0}» y los datos que guardó. Tu biblioteca no cambia.": {
+    en: "“{p0}” and the data it stored will be removed. Your library stays the same.",
+    de: "„{p0}“ und die gespeicherten Daten werden entfernt. Deine Bibliothek bleibt unverändert.",
+    "zh-CN": "将移除“{p0}”及其保存的数据。你的音乐库不会改变。",
+  },
+  "Quitar extensión": {
+    en: "Remove extension",
+    de: "Erweiterung entfernen",
+    "zh-CN": "移除扩展",
+  },
+  "Los ajustes se guardan en este equipo sin cifrar. No pegues contraseñas.": {
+    en: "Settings are stored unencrypted on this computer. Don't paste passwords.",
+    de: "Einstellungen werden unverschlüsselt auf diesem Computer gespeichert. Füge keine Passwörter ein.",
+    "zh-CN": "设置以未加密方式保存在此电脑上。请勿粘贴密码。",
+  },
+  "Ajustes guardados.": {
+    en: "Settings saved.",
+    de: "Einstellungen gespeichert.",
+    "zh-CN": "设置已保存。",
+  },
+  "Guardar ajustes": {
+    en: "Save settings",
+    de: "Einstellungen speichern",
+    "zh-CN": "保存设置",
+  },
+  "Sin coincidencias en las extensiones.": {
+    en: "No matches from extensions.",
+    de: "Keine Treffer in den Erweiterungen.",
+    "zh-CN": "扩展中没有匹配结果。",
+  },
+  "Buscar datos con extensiones": {
+    en: "Find details with extensions",
+    de: "Angaben mit Erweiterungen suchen",
+    "zh-CN": "用扩展查找信息",
+  },
+  "Envía título y artista a las extensiones activadas. El audio se queda en tu equipo.":
+    {
+      en: "Sends title and artist to the enabled extensions. The audio stays on your computer.",
+      de: "Sendet Titel und Künstler an die aktivierten Erweiterungen. Das Audio bleibt auf deinem Computer.",
+      "zh-CN": "将标题和艺人发送给已启用的扩展。音频保留在你的电脑上。",
+    },
+  "Coincidencia de datos": {
+    en: "Details match",
+    de: "Passende Angaben",
+    "zh-CN": "匹配的信息",
+  },
+  "Incluir portada": {
+    en: "Include cover",
+    de: "Cover übernehmen",
+    "zh-CN": "包含封面",
+  },
+  "Se descarga y se guarda reducida en este equipo.": {
+    en: "It's downloaded and stored downsized on this computer.",
+    de: "Es wird heruntergeladen und verkleinert auf diesem Computer gespeichert.",
+    "zh-CN": "将下载并以缩小尺寸保存在此电脑上。",
+  },
+  "Usar estos datos en el borrador": {
+    en: "Use these details in the draft",
+    de: "Diese Angaben in den Entwurf übernehmen",
+    "zh-CN": "在草稿中使用这些信息",
+  },
+  "Buscar con extensiones": {
+    en: "Search with extensions",
+    de: "Mit Erweiterungen suchen",
+    "zh-CN": "用扩展搜索",
+  },
 };

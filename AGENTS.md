@@ -21,6 +21,7 @@ App de escritorio Windows, Tauri 2 + Rust y React/TypeScript. Es un reproductor 
 - npm run format:check
 - cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 - cargo test --locked --manifest-path src-tauri/Cargo.toml
+- cargo test --locked --manifest-path crates/glass-extensions/Cargo.toml
 - npm run tauri -- build --bundles nsis (Windows)
 
 El adaptador del navegador permite comprobar la interfaz con IndexedDB y HTML Audio. No sustituye las pruebas de audio y del instalador nativos en Windows.

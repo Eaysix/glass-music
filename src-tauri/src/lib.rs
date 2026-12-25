@@ -1,5 +1,6 @@
 mod audio;
 mod audio_device;
+mod extensions;
 mod lan;
 mod media;
 mod presence;
@@ -681,6 +682,7 @@ pub fn run() {
             app.manage(lan::Hub::default());
             app.manage(audio::Player::new());
             app.manage(presence::Presence::new());
+            app.manage(extensions::Extensions::new(root.clone()));
             #[cfg(target_os = "windows")]
             {
                 fs::write(
@@ -730,7 +732,16 @@ pub fn run() {
             lan::lan_start,
             lan::lan_stop,
             lan::lan_pair,
-            lan::lan_revoke
+            lan::lan_revoke,
+            extensions::extensions_list,
+            extensions::extensions_inspect,
+            extensions::extensions_install,
+            extensions::extensions_set_enabled,
+            extensions::extensions_save_settings,
+            extensions::extensions_remove,
+            extensions::extensions_search_metadata,
+            extensions::extensions_search_lyrics,
+            extensions::extensions_fetch_cover
         ])
         .run(tauri::generate_context!())
         .expect("No se pudo iniciar Glass Music");

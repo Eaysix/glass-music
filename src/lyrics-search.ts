@@ -1,4 +1,5 @@
 import type { Track } from "./types";
+import type { LyricsCandidate } from "./api";
 export type LyricResult = {
   id: number;
   trackName: string;
@@ -8,10 +9,31 @@ export type LyricResult = {
   plainLyrics?: string | null;
   syncedLyrics?: string | null;
   instrumental?: boolean;
+  /** Extensión que dio el resultado; ausente para LRCLIB. */
+  provider?: string;
 };
 let nextRequest = 0;
 let chain: Promise<unknown> = Promise.resolve();
 const cache = new Map<string, LyricResult[]>();
+// Los resultados de extensiones usan ids negativos para no chocar con los de LRCLIB.
+export function fromExtension(
+  results: LyricsCandidate[],
+  track: Pick<Track, "album" | "duration">,
+): LyricResult[] {
+  return results
+    .filter((r) => r.synced || r.plain)
+    .map((r, i) => ({
+      id: -(i + 1),
+      trackName: r.title,
+      artistName: r.artist,
+      albumName: track.album,
+      duration: track.duration,
+      syncedLyrics: r.synced,
+      plainLyrics: r.plain,
+      instrumental: r.instrumental,
+      provider: r.providerId,
+    }));
+}
 export function lyricText(result: LyricResult) {
   return result.syncedLyrics?.trim() || result.plainLyrics?.trim() || "";
 }
