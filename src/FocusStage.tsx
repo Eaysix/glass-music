@@ -4,7 +4,7 @@ import { ArrowLeft, Disc3, Image, Mic2 } from "lucide-react";
 import type { Track } from "./types";
 import type { LyricLine } from "./queue";
 import { coverUrl } from "./api";
-import Atmosphere from "./Atmosphere";
+import { Vinyl, VinylBackdrop } from "./Vinyl";
 import { LyricContent } from "./LyricContent";
 export default function FocusStage({
   track,
@@ -14,6 +14,7 @@ export default function FocusStage({
   lines,
   active,
   playing,
+  still,
   albumBackground,
   seek,
   close,
@@ -26,6 +27,7 @@ export default function FocusStage({
   lines: LyricLine[];
   active: number;
   playing: boolean;
+  still: boolean;
   albumBackground: boolean;
   seek: (time: number) => void;
   close: () => void;
@@ -51,8 +53,8 @@ export default function FocusStage({
       className={`focus-stage ${mode === "cover" ? "cover-mode" : "lyrics-mode"}`}
       aria-label={t("Reproductor ampliado")}
     >
-      {track?.cover && albumBackground && (
-        <Atmosphere className="focus-backdrop" cover={track.cover} />
+      {track && albumBackground && (
+        <VinylBackdrop className="focus-backdrop" cover={track.cover} />
       )}
       <header className="focus-header">
         <button className="secondary" onClick={close}>
@@ -77,21 +79,31 @@ export default function FocusStage({
         </div>
         <span>{t("SONANDO EN TU ESPACIO")}</span>
       </header>
-      <div className="focus-layout" key={`${track?.id}:${mode}`}>
+      <div className="focus-layout" key={mode}>
         <div className="focus-art-info">
-          <div className="focus-art">
-            {track?.cover ? (
-              <img
-                src={coverUrl(track.cover)}
-                alt={t("Portada de {p0}", {
-                  p0: track.album,
-                })}
-              />
-            ) : (
-              <Disc3 />
+          <Vinyl
+            className="focus-vinyl"
+            id={track?.id ?? null}
+            cover={track?.cover ?? null}
+            playing={playing}
+            still={still}
+          >
+            {(cover) => (
+              <div className="focus-art">
+                {cover ? (
+                  <img
+                    src={coverUrl(cover)}
+                    alt={t("Portada de {p0}", {
+                      p0: track?.album ?? "",
+                    })}
+                  />
+                ) : (
+                  <Disc3 />
+                )}
+              </div>
             )}
-          </div>
-          <div>
+          </Vinyl>
+          <div className="focus-info" key={track?.id}>
             <span className="eyebrow">
               {track?.format ?? t("TU M\u00DASICA")}
             </span>
@@ -101,7 +113,7 @@ export default function FocusStage({
           </div>
         </div>
         {mode === "lyrics" && (
-          <div className="focus-lyrics">
+          <div className="focus-lyrics" key={track?.id}>
             {lines.length ? (
               lines.map((line, i) => (
                 <button

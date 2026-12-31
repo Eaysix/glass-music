@@ -506,6 +506,26 @@ try {
       .evaluate((el) => el.classList.contains("cover-mode")),
   );
   await page.screenshot({ path: "artifacts/focus-cover.png" });
+  // The record is outside its sleeve only while the song is playing.
+  const recordOut = (out) =>
+    page.waitForFunction(
+      (out) =>
+        document.querySelector(".app").classList.contains("is-playing") ===
+          out &&
+        document
+          .querySelector(".focus-vinyl")
+          .classList.contains("vinyl-out") === out,
+      out,
+    );
+  const wasPlaying = await page
+    .locator(".app")
+    .evaluate((el) => el.classList.contains("is-playing"));
+  await recordOut(wasPlaying);
+  const toggle = page.locator(".transport-buttons button").nth(2);
+  await toggle.click();
+  await recordOut(!wasPlaying);
+  await toggle.click();
+  await recordOut(wasPlaying);
   await page.getByRole("button", { name: "Mostrar cola", exact: true }).click();
   assert.equal(await page.locator(".focus-stage").count(), 0);
   await page
