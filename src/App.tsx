@@ -53,7 +53,7 @@ import * as api from "./api";
 import { getPosition, setPosition, useActiveLine } from "./playback";
 import SeekControl from "./SeekControl";
 import VolumeControl from "./VolumeControl";
-import Atmosphere from "./Atmosphere";
+import { Vinyl, VinylBackdrop } from "./Vinyl";
 import SettingsPanel from "./SettingsPanel";
 import Home from "./Home";
 import PanelResize from "./PanelResize";
@@ -1284,6 +1284,7 @@ export default function App() {
         <button onClick={() => location.reload()}>{tr("Reintentar")}</button>
       </div>
     );
+  const still = settings.appearance.reduced || !settings.appearance.animations;
   if (!ready)
     return (
       <div className="boot">
@@ -1302,8 +1303,8 @@ export default function App() {
       className={`app ${viewport.width / settings.uiScale < 1250 ? "hud-narrow" : ""} ${viewport.width / settings.uiScale < 850 ? "hud-compact" : ""} ${viewport.height / settings.uiScale < 790 ? "hud-short" : ""} ${playing ? "is-playing" : ""} ${dragging ? "is-dragging" : ""} ${focusView ? "focus-open" : ""} ${settings.appearance.theme} performance-${settings.performance} ${settings.appearance.animations ? "" : "no-motion"} ${settings.player.autoHide ? "player-auto-hide" : ""} ${modal || menu ? "controls-open" : ""} ${settings.appearance.reduced ? "reduced" : ""}`}
       style={style}
     >
-      {current?.cover && settings.appearance.albumBackground && (
-        <Atmosphere className="album-atmosphere" cover={current.cover} />
+      {current && settings.appearance.albumBackground && (
+        <VinylBackdrop className="album-atmosphere" cover={current.cover} />
       )}
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
@@ -2064,7 +2065,14 @@ export default function App() {
               {current ? (
                 <>
                   <div className="lyric-track">
-                    <Cover cover={current.cover} title={current.album} />
+                    <Vinyl
+                      id={current.id}
+                      cover={current.cover}
+                      playing={playing}
+                      still={still}
+                    >
+                      {(cover) => <Cover cover={cover} title={current.album} />}
+                    </Vinyl>
                     <h3>{current.title}</h3>
                     <p>{current.artist}</p>
                     <div className="lyric-caption">
@@ -2317,6 +2325,7 @@ export default function App() {
           lines={timed}
           active={activeLine}
           playing={playing}
+          still={still}
           albumBackground={settings.appearance.albumBackground}
           seek={seek}
           close={() => setFocusView(null)}
@@ -2349,10 +2358,14 @@ export default function App() {
             disabled={!current}
             onClick={() => setFocusView("cover")}
           >
-            <Cover
+            <Vinyl
+              id={current?.id ?? null}
               cover={current?.cover ?? null}
-              title={current?.album ?? ""}
-            />
+              playing={playing}
+              still={still}
+            >
+              {(cover) => <Cover cover={cover} title={current?.album ?? ""} />}
+            </Vinyl>
             <Maximize2 size={15} />
           </button>
           <div key={current?.id} className="player-track-info">

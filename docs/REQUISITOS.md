@@ -66,6 +66,13 @@ Repositorio público: Eaysix/glass-music. main para cambios revisados; ramas por
 
 No subir música personal, bibliotecas, credenciales, cachés ni compilaciones al código fuente. Se incluyen dos archivos de silencio sintético exclusivamente para pruebas.
 
+## Vinilo y fondo · 2026-12-31
+
+- La portada es la funda de un vinilo. Al reproducir, el disco sale y gira; al pausar se detiene y vuelve a guardarse; al cambiar de canción se guarda antes de mostrar la nueva portada. Vista grande (Portada y Letra), panel de letra y barra inferior.
+- Fondo con los colores de la portada y un vinilo grande recortado, en la app y en la vista grande. Se controla con el ajuste existente de fondo de portada. Un tinte del color de acento evita fondos vacíos con portadas oscuras o sin portada.
+- Todo se dibuja con CSS y la portada en caché; sin archivos nuevos ni red.
+- El disco del fondo gira en la vista grande. Detrás de los paneles solo gira en Máxima apariencia, porque obligaría a recalcular el desenfoque en cada fotograma. Ahorro, efectos reducidos y animaciones desactivadas dejan los discos quietos. Falta medir CPU/GPU en Windows.
+
 ## Pendientes
 
 1. Nombre definitivo y revisión visual con el usuario.

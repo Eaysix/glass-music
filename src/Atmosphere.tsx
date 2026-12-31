@@ -16,7 +16,7 @@ export default memo(function Atmosphere({
       const ctx = alive ? ref.current?.getContext("2d") : null;
       if (!ctx) return;
       ctx.clearRect(0, 0, 32, 32);
-      ctx.filter = "blur(5px)";
+      ctx.filter = "blur(5px) saturate(1.4)";
       ctx.drawImage(image, -12, -12, 56, 56);
     };
     image.src = coverUrl(cover)!;

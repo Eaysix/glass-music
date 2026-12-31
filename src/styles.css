@@ -4343,3 +4343,228 @@ button:active:not(:disabled) {
   font: inherit;
   color: var(--muted);
 }
+/* Vinyl: the cover is the sleeve and its record slides out while playing. */
+.vinyl {
+  --peek: 50%;
+  position: relative;
+  isolation: isolate;
+  flex-shrink: 0;
+}
+.vinyl-sleeve {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+.vinyl-disc {
+  position: absolute;
+  inset: 2.5%;
+  border-radius: 50%;
+  transition: transform 0.38s var(--ease);
+}
+.vinyl-out > .vinyl-disc {
+  transform: translateX(var(--peek));
+  transition-duration: 0.9s;
+}
+.vinyl-disc::before,
+.vinyl-disc::after,
+.vinyl-backdrop-disc::before,
+.vinyl-backdrop-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.vinyl-disc::before {
+  background: repeating-radial-gradient(
+    circle closest-side,
+    #0b0c10 0 1.1%,
+    #22242b 1.7% 2.2%
+  );
+  box-shadow:
+    0 0 0 1px #ffffff1f,
+    0 12px 34px #0007;
+}
+.vinyl-disc::after,
+.vinyl-backdrop-disc::after {
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    #ffffff30 13%,
+    transparent 19% 58%,
+    #ffffff26 63%,
+    transparent 69%
+  );
+}
+.vinyl-label {
+  position: absolute;
+  z-index: 1;
+  inset: 32%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--accent);
+}
+.vinyl-label img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vinyl-label::after {
+  content: "";
+  position: absolute;
+  inset: 44%;
+  border-radius: 50%;
+  background: #0b0c10;
+  box-shadow: 0 0 0 1px #ffffff40;
+}
+@keyframes vinyl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.vinyl-disc > .vinyl-label {
+  animation: vinyl-spin 4s linear infinite paused;
+}
+.vinyl-out > .vinyl-disc > .vinyl-label {
+  animation-play-state: running;
+}
+.performance-economy .vinyl-label,
+.performance-economy .vinyl-backdrop-disc::after {
+  animation: none;
+}
+/* Side panel */
+.lyric-track > .vinyl {
+  width: 172px;
+  height: 172px;
+}
+.app .lyric-track > .vinyl .cover {
+  width: 100%;
+  height: 100%;
+}
+.hud-short .lyric-track > .vinyl {
+  width: 115px;
+  height: 115px;
+}
+/* Player bar keeps the same width when the record goes in or out. */
+.player-art-button .vinyl {
+  --peek: 40%;
+  margin-right: 20px;
+}
+.player-art-button > svg {
+  z-index: 2;
+  right: 24px;
+}
+/* Large view */
+.focus-layout {
+  container-type: size;
+}
+.focus-info {
+  min-width: 0;
+  animation: track-arrive 0.45s var(--ease);
+}
+.focus-vinyl {
+  width: min(68cqh, 25cqw, 400px);
+}
+.app .focus-vinyl .focus-art {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+}
+.app .cover-mode .focus-layout {
+  align-items: center;
+  text-align: left;
+}
+.app .cover-mode .focus-art-info {
+  --sleeve: min(86cqh, 38cqw, 620px);
+  flex-direction: row;
+  align-items: center;
+  gap: calc(var(--sleeve) * 0.5 + 44px);
+}
+.cover-mode .focus-vinyl {
+  width: var(--sleeve);
+}
+.app .cover-mode .focus-info {
+  max-width: 30cqw;
+}
+.app .cover-mode .focus-info h1 {
+  font-size: clamp(24px, 3.4cqw, 52px);
+}
+/* Backdrop. Only the large view spins at the default profile: moving pixels
+   behind backdrop-filter panels would repaint their blur on every frame. */
+.app .vinyl-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  opacity: 1;
+  filter: none;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 15% 100%,
+    color-mix(in srgb, var(--accent) 26%, transparent),
+    transparent 60%
+  );
+}
+.vinyl-backdrop-color {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  opacity: 0.7;
+}
+.vinyl-label-color {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.vinyl-backdrop-disc {
+  position: absolute;
+  height: 150%;
+  aspect-ratio: 1;
+  top: -25%;
+  right: 0;
+  transform: translateX(38%);
+  border-radius: 50%;
+  box-shadow: 0 0 80px #0006;
+}
+.vinyl-backdrop-disc::before {
+  background: repeating-radial-gradient(
+    circle closest-side,
+    #070a128c 0 0.7%,
+    #070a125c 0.95% 1.5%
+  );
+}
+.vinyl-backdrop-disc::after {
+  animation: vinyl-spin 40s linear infinite paused;
+}
+.vinyl-backdrop-disc > .vinyl-label {
+  inset: 35%;
+  opacity: 0.6;
+}
+.is-playing .focus-backdrop .vinyl-backdrop-disc::after,
+.is-playing.performance-quality:not(.focus-open)
+  .album-atmosphere
+  .vinyl-backdrop-disc::after {
+  animation-play-state: running;
+}
+.light .vinyl-backdrop-disc::before {
+  background: repeating-radial-gradient(
+    circle closest-side,
+    #2a3a5a3d 0 0.7%,
+    #2a3a5a24 0.95% 1.5%
+  );
+}
+.light .vinyl-backdrop-disc {
+  box-shadow: none;
+}
+.light .vinyl-backdrop-color {
+  opacity: 0.22;
+}
+.light .vinyl-backdrop-disc > .vinyl-label {
+  opacity: 0.3;
+}
+.light .focus-stage {
+  --muted: #35455f;
+}
